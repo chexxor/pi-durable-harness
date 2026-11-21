@@ -3,7 +3,7 @@ Claim: --faux with no value swallows -p, so a prompt typed on stdin gets refused
 Kind: claim. Area: edge. This page records one measured finding, and
 `scripts/audit-doc-claims.mjs` re-runs its command on every suite run.
 
-Measured at tree `f82a5a72e797e4dccafb41dbd26cdab5d9c446a8`, pin `v1.5.1`
+Measured at tree `c358bad7159fd6ad827e11f2e1c51cdedf2ffb23`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`).
 Any file count quoted below is the landing index's, so re-run the command rather than
 remembering it.
@@ -50,7 +50,7 @@ state: open
 claim: --faux with no value takes -p as its reply, so a piped prompt is refused and the store sidecar is still written.
 command: mkdir -p .tmp/claims/edge2 && (echo hi | node cli.mjs --store .tmp/claims/edge2/g.sqlite --faux -p; echo "cli exit=$?"); ls .tmp/claims/edge2
 exit: 0
-tree: f82a5a72e797e4dccafb41dbd26cdab5d9c446a8
+tree: c358bad7159fd6ad827e11f2e1c51cdedf2ffb23
 pin: dd30101cfc5b0609411dd80b6f93adbc14db14cf
 absent: (loses the .-p.|which flag was eaten)
 output:

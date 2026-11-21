@@ -180,23 +180,38 @@ New pages fill the quadrants the critique shows are missing:
 
 A generated page moves by moving its generator's output path. Nobody hand-edits a generated page: a hand-edited
 copy cannot be checked against the data it came from, and the matrix's whole point is that a drift between
-data and page is a finding rather than a shrug. The three commands, at the new paths:
+data and page is a finding rather than a shrug. The four generators and the four checks that must print nothing,
+at the paths this tree ships:
 
 ```bash
 node scripts/render-matrix.mjs > docs/world/reference/package-support.md
 node scripts/audit-provenance.mjs --markdown > docs/world/reference/provenance.md
 node scripts/render-claims.mjs > docs/world/reference/claims-index.md
+node scripts/render-invariants.mjs > docs/world/reference/invariants.md
 node scripts/render-matrix.mjs | diff - docs/world/reference/package-support.md   # must print nothing
 node scripts/audit-provenance.mjs --markdown | diff - docs/world/reference/provenance.md   # must print nothing
 node scripts/render-claims.mjs | diff - docs/world/reference/claims-index.md   # must print nothing
+node scripts/render-invariants.mjs | diff - docs/world/reference/invariants.md   # must print nothing
 ```
 
-All three generators write to stdout only; the redirect lives in the prose and in the suite. Prose inside a
-generated page is fixed at its source — a matrix row in `src/packages/matrix.mjs`, or a file's own provenance
-header — never in the rendered file. `scripts/render-matrix.mjs`, `scripts/render-claims.mjs`, and
-`scripts/audit-pi-docs.mjs` name the new output path in their own header comments, so the rule is visible where
-the generator lives. `scripts/audit-claim-drift.mjs` diff-checks all three generated pages against their
-generators on every suite run, so a hand-edit to any of them fails the suite rather than shipping.
+All four generators write to stdout only; the redirect lives in the prose and in the suite. Prose inside a
+generated page is fixed at its source — a matrix row in `src/packages/matrix.mjs`, a file's own provenance
+header, a claim page's own block, or a rule row in `scripts/invariants-check.mjs` — never in the rendered file.
+`scripts/render-matrix.mjs`, `scripts/render-claims.mjs`, `scripts/render-invariants.mjs`, and
+`scripts/audit-pi-docs.mjs` name the output path they write in their own header comments, so the rule is visible
+where the generator lives. `scripts/audit-claim-drift.mjs` diff-checks all four generated pages against their
+generators on every suite run, so a hand-edit to any of them fails the suite rather than shipping; a run at
+tree `c358bad7159fd6ad827e11f2e1c51cdedf2ffb23` answers `generated pages checked=4 in sync=4 drift=0`, where
+the same gate answered `checked=3` on the tree it landed on.
+
+The fourth page is the same shape as the three this rule already covered, so the rule covers it and this ADR
+needs no successor: a generator writes it, the drift check is one entry wider rather than a new kind of check,
+and its prose is copied from rows one reader builds. Rule 4 needed one caveat rather than a change. `scripts/render-invariants.mjs`
+prints no tree sha, because a page that cited the tree it was committed on could never equal its own generator's
+output at that commit — the generator would print the next tree while the page still held the old one. Every
+number on that page still carries the command that prints it, which is the first half of rule 4, and the tree a
+PASS was measured on is the one the gate prints beside its verdict: `INVARIANTS AUDIT PASS: 6/6 rules kept on
+31 tracked .mjs at tree c358bad7159fd6ad827e11f2e1c51cdedf2ffb23`, a run at that tree.
 
 ## The style rules committed to
 
@@ -236,6 +251,12 @@ generators on every suite run, so a hand-edit to any of them fails the suite rat
 ## What this ADR does not decide
 
 It changes no pi-durable ownership or admission rule, no storage opener, no mutation line, no pin, no matrix
-data, and no pi word or theme colour. It fixes no functionality gap: gaps live in `docs/world/claims/` and the
-runbook lists them without fixing them. It does not promise that the counts on any page stay true — it requires
-the command or the tree citation that makes them checkable.
+data, and no pi word or theme colour. Those words are now also the suite's: `scripts/audit-invariants.mjs` reads
+the 31 tracked `.mjs` under `cli.mjs` and `src/` (holding `src/packages/matrix.mjs` out as data prose, and naming
+the other 41 tracked `.mjs` as exempt rather than skipping them in silence) and fails the suite with a finding
+that names the file and the line if one of those rules slips. It fixes no functionality gap: gaps live in
+`docs/world/claims/` and the runbook lists them without fixing them. It does not promise that the counts on any
+page stay true — it requires the command or the tree citation that makes them checkable. A later milestone changes
+pages; it does not re-decide this shape, and a fourth generated page is the same shape as the three the rule above
+covers, so it needed no successor ADR: the section above names the generator, the redirect, and the check that
+now answers `generated pages checked=4 in sync=4 drift=0` for it.
