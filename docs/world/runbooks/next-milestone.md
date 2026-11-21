@@ -4,7 +4,7 @@ Kind: runbook. One page indexes every claim recorded in `docs/world/claims/`, an
 milestone does with each one. It fixes nothing: a claim is a finding, and a fix is a commit with its own
 proof, which this page cannot carry.
 
-Measured at tree `38d0c2c0bf8b8063ad05fc93f01cc4e3554b5297`, pin `v1.5.1`
+Measured at tree `91f9857dce0c540e964f2e984065958a56e8b35b`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`). The commands below print the set fresh on any tree, so
 re-run them rather than trusting the numbers here. Any file count quoted below is the landing index's.
 
@@ -23,7 +23,7 @@ node scripts/audit-invariants.mjs | tail -1
 DOC-CLAIM AUDIT PASS: every claim page under docs/world/claims re-answers with the output it quotes, at a tree and pin that resolve, and no page on the docs surface states what a claim says is missing
 CLAIM-DRIFT AUDIT PASS: every claim answers on this tree and cites a tree and pin that still hold, every state fixed claim names a closed_by certificate that git resolves, every generated page equals its generator, and no tracked page states a gap the claims say is open
 claims checked=10 current=10 stale=0 areas=configuration=2 edge=4 features=2 install=2 states=fixed=1 open=9
-INVARIANTS AUDIT PASS: 6/6 rules kept on 31 tracked .mjs at tree 38d0c2c0bf8b8063ad05fc93f01cc4e3554b5297 - one storage opener in the two files it names, one mutation line, the ownership claim released in cli.mjs' main finally, no raw SQL, the pin unmoved, no dependency added
+INVARIANTS AUDIT PASS: 6/6 rules kept on 31 tracked .mjs at tree 91f9857dce0c540e964f2e984065958a56e8b35b - one storage opener in the two files it names, one mutation line, the ownership claim released in cli.mjs' main finally, no raw SQL, the pin unmoved, no dependency added
 ```
 
 Ten pages, four areas, and both claim gates pass, so every row below is a live finding rather than a
