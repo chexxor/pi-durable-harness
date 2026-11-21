@@ -3,7 +3,7 @@
 Kind: how-to. One task: re-check one claim page in `docs/world/claims/` and then re-check the whole set.
 A claim page is a finding, not a fix, so "verified" here means the finding still answers.
 
-Measured at tree `2d8f431b34dee596d9fefc3b542d1ccb6f653e2a`, pin `v1.5.1`
+Measured at tree `f82a5a72e797e4dccafb41dbd26cdab5d9c446a8`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`). Every output block below is copied from a run on this
 machine at that tree, so re-run the commands rather than copying the numbers. Any file count quoted below
 is the landing index's.
@@ -12,7 +12,9 @@ is the landing index's.
 
 Each claim page ends with a fenced block opened with the word `claim`. On
 [the inventory claim page](../claims/config-settings-inventory-counts-nothing.md) the lines inside those
-fences read, verbatim:
+fences read, verbatim, except for the one line this page leaves out: that page carries an `absent:` line whose
+text is a regex, and printing that regex anywhere but on the claim's own page is the miss the second gate
+looks for, so it stays unquoted here:
 
 ```text
 id: config-settings-inventory-counts-nothing
@@ -21,7 +23,7 @@ state: open
 claim: The inventory line prints settings=0 and unmappedSettings=0 while pi's settings for this directory exist.
 command: node cli.mjs --store .tmp/claims/inv.sqlite --cwd .tmp/claims --faux hi -p hi; node scripts/diagnose-context-budget.mjs | head -1; grep -n 'const count = ' cli.mjs; grep -n 'settingsUnmapped:' src/agentplane.mjs
 exit: 0
-tree: 2d8f431b34dee596d9fefc3b542d1ccb6f653e2a
+tree: f82a5a72e797e4dccafb41dbd26cdab5d9c446a8
 pin: dd30101cfc5b0609411dd80b6f93adbc14db14cf
 output:
   settings=0 unmappedSettings=0
@@ -38,12 +40,12 @@ closes it, so a closed page still carries the command that proves the close.
 ## Check that the tree and the pin still resolve
 
 ```bash
-git rev-parse --verify 2d8f431b34dee596d9fefc3b542d1ccb6f653e2a
+git rev-parse --verify f82a5a72e797e4dccafb41dbd26cdab5d9c446a8
 git rev-parse --verify dd30101cfc5b0609411dd80b6f93adbc14db14cf
 ```
 
 ```text
-2d8f431b34dee596d9fefc3b542d1ccb6f653e2a
+f82a5a72e797e4dccafb41dbd26cdab5d9c446a8
 dd30101cfc5b0609411dd80b6f93adbc14db14cf
 ```
 
@@ -72,7 +74,7 @@ node scripts/diagnose-context-budget.mjs | head -1
 ```
 
 ```text
-plane: packages=4 (@mjakl/pi-kagi-api,awesome-pi-themes,pi-deepinfra,pi-goal-x) extensions=4 loaded=4 bridged=4 commands=19 shortcuts=0 templates=0 skills=0 themes=73 contextFiles=0 theme=starry-night settings=0 unmappedSettings=0 skipped=none
+plane: packages=5 (@mjakl/pi-kagi-api,@woksin/pi-context-budget,awesome-pi-themes,pi-deepinfra,pi-goal-x) extensions=5 loaded=5 bridged=5 commands=19 shortcuts=0 templates=0 skills=0 themes=73 contextFiles=0 theme=starry-night settings=0 unmappedSettings=0 skipped=none
 settings [cwd=/home/chexxor/Git/pi-durable-harness]: compaction.enabled=false defaultModel=qwen3.8-flash-next-iq3_xxs defaultProvider=strata-server theme=starry-night packages=["npm:@woksin/pi-context-budget"]
 ```
 
@@ -93,16 +95,16 @@ node scripts/audit-doc-claims.mjs
 The run answers one line per page, then a tally and a verdict:
 
 ```text
-claim config-faux-takes-one-value answers as quoted (area configuration, tree 2d8f431b34de, pin dd30101cfc5b)
-claim config-settings-inventory-counts-nothing answers as quoted (area configuration, tree 2d8f431b34de, pin dd30101cfc5b)
-claim edge-conversation-id-refusal-names-the-other-flag answers as quoted (area edge, tree 2d8f431b34de, pin dd30101cfc5b)
-claim edge-cwd-must-exist answers as quoted (area edge, tree 2d8f431b34de, pin dd30101cfc5b)
-claim edge-faux-swallows-print-flag answers as quoted (area edge, tree 2d8f431b34de, pin dd30101cfc5b)
-claim edge-store-swallows-next-flag answers as quoted (area edge, tree 2d8f431b34de, pin dd30101cfc5b)
-claim features-no-cli-way-to-inspect-a-store answers as quoted (area features, tree 2d8f431b34de, pin dd30101cfc5b)
-claim features-provenance-audit-double-counts answers as quoted (area features, tree 2d8f431b34de, pin dd30101cfc5b)
-claim install-dependencies-not-vendored answers as quoted (area install, tree 2d8f431b34de, pin dd30101cfc5b)
-claim install-node-floor-undocumented answers as quoted (area install, tree 2d8f431b34de, pin dd30101cfc5b)
+claim config-faux-takes-one-value answers as quoted (area configuration, tree f82a5a72e797, pin dd30101cfc5b)
+claim config-settings-inventory-counts-nothing answers as quoted (area configuration, tree f82a5a72e797, pin dd30101cfc5b)
+claim edge-conversation-id-refusal-names-the-other-flag answers as quoted (area edge, tree f82a5a72e797, pin dd30101cfc5b)
+claim edge-cwd-must-exist answers as quoted (area edge, tree f82a5a72e797, pin dd30101cfc5b)
+claim edge-faux-swallows-print-flag answers as quoted (area edge, tree f82a5a72e797, pin dd30101cfc5b)
+claim edge-store-swallows-next-flag answers as quoted (area edge, tree f82a5a72e797, pin dd30101cfc5b)
+claim features-no-cli-way-to-inspect-a-store answers as quoted (area features, tree f82a5a72e797, pin dd30101cfc5b)
+claim features-provenance-audit-double-counts answers as quoted (area features, tree f82a5a72e797, pin dd30101cfc5b)
+claim install-dependencies-not-vendored answers as quoted (area install, tree f82a5a72e797, pin dd30101cfc5b)
+claim install-node-floor-undocumented answers as quoted (area install, tree f82a5a72e797, pin dd30101cfc5b)
 claims checked=10 pass=10 fail=0 areas=configuration=2 edge=4 features=2 install=2 (pages under docs/world/claims=10)
 DOC-CLAIM AUDIT PASS: every claim page under docs/world/claims re-answers with the output it quotes, at a tree and pin that resolve, and no page on the docs surface states what a claim says is missing
 ```
@@ -113,35 +115,38 @@ page on the docs surface fails, so the docs cannot state a gap the claim says is
 
 ## The second claims gate, and what it adds
 
-`scripts/audit-claim-drift.mjs` reads the same blocks once and adds three checks the gate above does not make:
-the tree a claim cites must be the tree this repo sits on or the commit under it, the three generated pages
-must still equal what generates them, and a claim's `absent` regex must not appear on any tracked page but
-the claim's own. It imports the same read the index prints from, so the index and the gate cannot disagree
+`scripts/audit-claim-drift.mjs` reads the same blocks once and adds four checks the gate above does not make:
+the tree a claim cites must be the tree this repo sits on or the commit under it, a page that carries
+`state: fixed` must name a `closed_by` certificate that git resolves, the four generated pages must still
+equal what generates them, and a claim's `absent` regex must not appear on any tracked page but the claim's
+own. It imports the same read the index prints from, so the index and the gate cannot disagree
 about one block.
 
 ```bash
 node scripts/audit-claim-drift.mjs
 ```
 
-The answers carry the state each page holds, and the four lines between them and the tally name each claim's
-`absent` regex; those four are left out here, because writing one of them on this page is exactly the miss
-the gate looks for. The rest reads, verbatim:
+The answers carry the state each page holds, then one line names the closure certificate the fixed page
+resolves, and the ten lines after it name each claim's `absent` regex; those ten are left out here, because
+writing one of them on this page is exactly the miss the gate looks for. The rest reads, verbatim:
 
 ```text
-claim config-faux-takes-one-value answers as quoted (area configuration, state open, tree 2d8f431b34de, pin dd30101cfc5b)
-claim config-settings-inventory-counts-nothing answers as quoted (area configuration, state open, tree 2d8f431b34de, pin dd30101cfc5b)
-claim edge-conversation-id-refusal-names-the-other-flag answers as quoted (area edge, state open, tree 2d8f431b34de, pin dd30101cfc5b)
-claim edge-cwd-must-exist answers as quoted (area edge, state open, tree 2d8f431b34de, pin dd30101cfc5b)
-claim edge-faux-swallows-print-flag answers as quoted (area edge, state open, tree 2d8f431b34de, pin dd30101cfc5b)
-claim edge-store-swallows-next-flag answers as quoted (area edge, state open, tree 2d8f431b34de, pin dd30101cfc5b)
-claim features-no-cli-way-to-inspect-a-store answers as quoted (area features, state open, tree 2d8f431b34de, pin dd30101cfc5b)
-claim features-provenance-audit-double-counts answers as quoted (area features, state fixed, tree 2d8f431b34de, pin dd30101cfc5b)
-claim install-dependencies-not-vendored answers as quoted (area install, state open, tree 2d8f431b34de, pin dd30101cfc5b)
-claim install-node-floor-undocumented answers as quoted (area install, state open, tree 2d8f431b34de, pin dd30101cfc5b)
+claim config-faux-takes-one-value answers as quoted (area configuration, state open, tree f82a5a72e797, pin dd30101cfc5b)
+claim config-settings-inventory-counts-nothing answers as quoted (area configuration, state open, tree f82a5a72e797, pin dd30101cfc5b)
+claim edge-conversation-id-refusal-names-the-other-flag answers as quoted (area edge, state open, tree f82a5a72e797, pin dd30101cfc5b)
+claim edge-cwd-must-exist answers as quoted (area edge, state open, tree f82a5a72e797, pin dd30101cfc5b)
+claim edge-faux-swallows-print-flag answers as quoted (area edge, state open, tree f82a5a72e797, pin dd30101cfc5b)
+claim edge-store-swallows-next-flag answers as quoted (area edge, state open, tree f82a5a72e797, pin dd30101cfc5b)
+claim features-no-cli-way-to-inspect-a-store answers as quoted (area features, state open, tree f82a5a72e797, pin dd30101cfc5b)
+claim features-provenance-audit-double-counts answers as quoted (area features, state fixed, tree f82a5a72e797, pin dd30101cfc5b)
+claim install-dependencies-not-vendored answers as quoted (area install, state open, tree f82a5a72e797, pin dd30101cfc5b)
+claim install-node-floor-undocumented answers as quoted (area install, state open, tree f82a5a72e797, pin dd30101cfc5b)
+closure certificate features-provenance-audit-double-counts names checkpoint-claims-current, a tag that resolves to b2a6792f31d3
 claims checked=10 current=10 stale=0 areas=configuration=2 edge=4 features=2 install=2 states=fixed=1 open=9
-generated pages checked=3 in sync=3 drift=0
-absent rules checked=4 over 28 tracked pages
-CLAIM-DRIFT AUDIT PASS: every claim answers on this tree and cites a tree and pin that still hold, every generated page equals its generator, and no tracked page states a gap the claims say is open
+generated pages checked=4 in sync=4 drift=0
+closure certificates checked=1 resolved=1 unresolved=0
+absent rules checked=10 over 29 tracked pages
+CLAIM-DRIFT AUDIT PASS: every claim answers on this tree and cites a tree and pin that still hold, every state fixed claim names a closed_by certificate that git resolves, every generated page equals its generator, and no tracked page states a gap the claims say is open
 ```
 
 Each part of the tally answers a different question. `current=10 stale=0` is the currency claim: every page
@@ -149,8 +154,39 @@ re-answered here, and every page cites a tree this repo can still reach. A claim
 HEAD because the commit that lands a claim is never inside its own tree, so the landing commit is read as
 cited by the page it just wrote. `states=fixed=1 open=9` counts the finding this repo closed at that tree,
 whose page carries `state: fixed` and names the change beside the command that still proves it, beside the
-nine still open. `in sync=3 drift=0` is the generated-page check: a hand-edit to one of those three pages
-fails here rather than quietly shipping.
+nine still open. The certificate line above the tally is the fourth check: `resolved=1 unresolved=0` says
+git answers the tag that page names, so a close that never landed would fail here. `in sync=4 drift=0` is
+the generated-page check: a hand-edit to one of those four pages fails here rather than quietly shipping.
+
+## The structural gate, and what it reads
+
+```bash
+node scripts/audit-invariants.mjs
+```
+
+This gate reads the source surface instead of the findings pages: it takes the tracked `.mjs` files under
+`cli.mjs` and `src/` and holds `src/packages/matrix.mjs` out as data prose. Its answer, verbatim:
+
+```text
+source surface read=31 tracked .mjs (cli.mjs + src/, src/packages/matrix.mjs held out as DATA prose); not read=41 .mjs (demo/ fixtures measure the rules rather than extend them, scripts/ auditors read the rules to check them)
+storage_opener: opener calls=2 in 2 file(s) (src/core.mjs, src/readapi.mjs), opener imports=2, harness opens=2
+mutation_line: definitions=1 (src/tui/writer.mjs:85), call sites=3 in 3 file(s)
+ownership_sites: claims=1, releases=1, owner reads=1, ownership verbs defined=4 in src/ownership.mjs, main=286..494, release inside finally=yes
+raw_sql: sql statement literals=0, foreign sqlite imports=0
+pin_unmoved: pin sha=dd30101cfc5b ref=v1.5.1 refType=tag fallback=null
+dependencies_added: declared=10 pinned=10 added=0 missing=0
+INVARIANTS AUDIT PASS: 6/6 rules kept on 31 tracked .mjs at tree f82a5a72e797e4dccafb41dbd26cdab5d9c446a8 - one storage opener in the two files it names, one mutation line, the ownership claim released in cli.mjs' main finally, no raw SQL, the pin unmoved, no dependency added
+```
+
+One counted line per rule, and the verdict names the tree it ran on. What falsifies it: a second storage
+opener, a second mutation line, an ownership release outside `cli.mjs`'s main `finally`, a raw SQL literal,
+a moved pin, or a declared dependency that is not one of the ten. Each of those prints an indented finding
+naming the file and the line, and the run exits 1.
+
+`node scripts/render-invariants.mjs` writes [the invariants page](../reference/invariants.md) from the same
+rows the gate computed, so the page and the gate cannot disagree. The page carries no tree sha: a page that
+cited the tree it was committed on could never equal its own generator's output, so the gate prints the tree
+beside its verdict instead.
 
 ## Tell that the check worked
 
@@ -186,10 +222,11 @@ cannot pass on whatever upstream says today.
 
 ## Where the gate runs by itself
 
-`node scripts/suite.mjs` runs both claim gates as two of its five audits, and its last line counts them:
+`node scripts/suite.mjs` runs both claim gates and the structural gate as three of its six audits, and its
+last line counts them:
 
 ```text
-SUITE pass=25 fail=0 demos+audits=25 (tree=2d8f431b34dee596d9fefc3b542d1ccb6f653e2a)
+SUITE pass=26 fail=0 demos+audits=26 (tree=f82a5a72e797e4dccafb41dbd26cdab5d9c446a8)
 ```
 
 Read the audit list in `scripts/suite.mjs` before you read that number, because the tally counts the demos
@@ -201,5 +238,6 @@ and the named audits, not every check this repo has.
   [the runbook](../runbooks/next-milestone.md) lists them for the next milestone.
   [The claims index](../reference/claims-index.md) is generated from the same rows the two gates read, and
   lists every page with the state and tree it cites.
-- [What this repo proves](../explanation/what-this-repo-proves.md) states what each verdict layer proves.
+- [What this repo proves](../explanation/what-this-repo-proves.md) states what each verdict layer proves,
+  and [the invariants page](../reference/invariants.md) is the fourth generated page.
 - [The first-run tutorial](../tutorial/first-run.md) runs the suite before it runs any claim.

@@ -170,6 +170,7 @@ load, and the loader errors below say why.
 | package | plane | manifest kinds | loaded | loader errors |
 | --- | --- | --- | --- | --- |
 | @mjakl/pi-kagi-api @ 0.1.0 | user | extensions x1 | 1 | 0 |
+| @woksin/pi-context-budget @ 0.13.0 | user | extensions x1 | 1 | 0 |
 | awesome-pi-themes @ 1.2.19 | user | themes x1, extensions x1 | 1 | 0 |
 | pi-deepinfra @ 0.1.4 | user | extensions x1 | 1 | 0 |
 | pi-goal-x @ 0.34.1 | user | extensions x1 | 1 | 0 |
