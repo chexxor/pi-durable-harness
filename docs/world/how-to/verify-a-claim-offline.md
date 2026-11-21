@@ -11,10 +11,13 @@ is the landing index's.
 ## Read the block before running anything
 
 Each claim page ends with a fenced block opened with the word `claim`. On
-[the inventory claim page](../claims/config-settings-inventory-counts-nothing.md) the lines inside those
-fences read, verbatim, except for the one line this page leaves out: that page carries an `absent:` line whose
-text is a regex, and printing that regex anywhere but on the claim's own page is the miss the second gate
-looks for, so it stays unquoted here:
+[the inventory claim page](../claims/config-settings-inventory-counts-nothing.md), as it reads on `main` once
+this page lands, the lines inside those fences read, verbatim, except for the one line this page leaves out:
+that page carries an `absent:` line whose text is a regex, and printing that regex anywhere but on the claim's
+own page is the miss the second gate looks for, so it stays unquoted here. The block below carries that page's
+own `tree:` cite, the tree its run happened on — the claim set re-baselines onto the tree under each commit that
+lands it, so a later commit rewrites that one line and this quote stops matching the page. Read the page for the
+sha it cites now, and re-run its command for the numbers:
 
 ```text
 id: config-settings-inventory-counts-nothing
@@ -23,7 +26,7 @@ state: open
 claim: The inventory line prints settings=0 and unmappedSettings=0 while pi's settings for this directory exist.
 command: node cli.mjs --store .tmp/claims/inv.sqlite --cwd .tmp/claims --faux hi -p hi; node scripts/diagnose-context-budget.mjs | head -1; grep -n 'const count = ' cli.mjs; grep -n 'settingsUnmapped:' src/agentplane.mjs
 exit: 0
-tree: f82a5a72e797e4dccafb41dbd26cdab5d9c446a8
+tree: e01ddbc09448ce2c10b5a69e05bda587b6ed8fed
 pin: dd30101cfc5b0609411dd80b6f93adbc14db14cf
 output:
   settings=0 unmappedSettings=0
