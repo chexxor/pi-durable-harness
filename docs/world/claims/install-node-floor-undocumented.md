@@ -3,7 +3,7 @@ Claim: no page names a Node floor, so a reader cannot tell which Node a run need
 Kind: claim. Area: install. This page records one measured finding, and
 `scripts/audit-doc-claims.mjs` re-runs its command on every suite run.
 
-Measured at tree `c358bad7159fd6ad827e11f2e1c51cdedf2ffb23`, pin `v1.5.1`
+Measured at tree `29ac61b0c06ba8777a5db4491a096891f8d08bb9`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`).
 Any file count quoted below is the landing index's, so re-run the command rather than
 remembering it. Re-run the command before quoting the number again.
@@ -44,7 +44,7 @@ state: open
 claim: No page states the oldest Node that answers here, and nothing proves one.
 command: node -v
 exit: 0
-tree: c358bad7159fd6ad827e11f2e1c51cdedf2ffb23
+tree: 29ac61b0c06ba8777a5db4491a096891f8d08bb9
 pin: dd30101cfc5b0609411dd80b6f93adbc14db14cf
 output:
   v24.22.1

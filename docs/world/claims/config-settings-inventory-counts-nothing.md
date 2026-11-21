@@ -3,7 +3,7 @@ Claim: the run's inventory line counts zero settings even when the scope files h
 Kind: claim. Area: configuration. This page records one measured finding, and
 `scripts/audit-doc-claims.mjs` re-runs its command on every suite run.
 
-Measured at tree `c358bad7159fd6ad827e11f2e1c51cdedf2ffb23`, pin `v1.5.1`
+Measured at tree `29ac61b0c06ba8777a5db4491a096891f8d08bb9`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`).
 Any file count quoted below is the landing index's, so re-run the command rather than
 remembering it.
@@ -50,7 +50,7 @@ state: open
 claim: The inventory line prints settings=0 and unmappedSettings=0 while pi's settings for this directory exist.
 command: node cli.mjs --store .tmp/claims/inv.sqlite --cwd .tmp/claims --faux hi -p hi; node scripts/diagnose-context-budget.mjs | head -1; grep -n 'const count = ' cli.mjs; grep -n 'settingsUnmapped:' src/agentplane.mjs
 exit: 0
-tree: c358bad7159fd6ad827e11f2e1c51cdedf2ffb23
+tree: 29ac61b0c06ba8777a5db4491a096891f8d08bb9
 pin: dd30101cfc5b0609411dd80b6f93adbc14db14cf
 absent: (count the things they claim to count|names the keys the run mapped and left unmapped)
 output:

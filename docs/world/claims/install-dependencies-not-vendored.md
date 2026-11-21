@@ -3,7 +3,7 @@ Claim: the repo carries no dependency tree, so an offline clone cannot install
 Kind: claim. Area: install. This page records one measured finding, and
 `scripts/audit-doc-claims.mjs` re-runs its command on every suite run.
 
-Measured at tree `c358bad7159fd6ad827e11f2e1c51cdedf2ffb23`, pin `v1.5.1`
+Measured at tree `29ac61b0c06ba8777a5db4491a096891f8d08bb9`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`).
 Any file count quoted below is the landing index's, so re-run the command rather than
 remembering it. Re-run the command before quoting a number again.
@@ -48,7 +48,7 @@ state: open
 claim: The tracked repo carries no node_modules, so installing needs the registry, and no page names an offline route.
 command: git ls-files node_modules | wc -l; git ls-files package-lock.json | wc -l; node scripts/sync-pi.mjs --offline --report | grep -E 'DRIFT|via=' | head -1
 exit: 0
-tree: c358bad7159fd6ad827e11f2e1c51cdedf2ffb23
+tree: 29ac61b0c06ba8777a5db4491a096891f8d08bb9
 pin: dd30101cfc5b0609411dd80b6f93adbc14db14cf
 output:
   0
