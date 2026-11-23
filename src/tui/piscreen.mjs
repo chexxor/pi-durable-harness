@@ -14,12 +14,27 @@
 // components and theme functions, not the viewport), so piScreen() re-derives pi's composition
 // literally, quoting the two components pi builds there (one ScrollView + one dock VStack).
 //
+// pi's ANIMATED status indicators ARE driven here, but not through the root export: at this pin
+// pi-coding-agent's dist/index.d.ts names NEITHER `StatusIndicator` NOR `type LoaderIndicatorOptions`, so
+// the classes are taken from pi-coding-agent's OWN built artefact (dist/modes/interactive/components/status-indicator.js)
+// through a deep file-URL import - the route this harness already uses for pi's `model-search.js` in
+// src/slashplane.mjs and pi's `keybindings.d.ts` here. `piStatusIndicatorSurface()` reads the classes and
+// pi's default working message out of that artefact, and `piStatusIndicatorClasses()`/`piWorkingDefaultMessage()`
+// read the same artefact again as CLAIM EVIDENCE, so no status wording and no frame table is copied out of
+// pi here; `piStatusIndicatorClasses()` THROWS if a pin stops shipping them, which is what the capability
+// matrix's row is checked against (measured: that file exports `IdleStatus`, `WorkingStatusIndicator`,
+// `RetryStatusIndicator`, `CompactionStatusIndicator`, `BranchSummaryStatusIndicator`, and pi's
+// `CustomEditor` carries `setWorkingStatusIndicator()` with pi's `embedWorkingStatus` option).
+//
 // What pi's interactive layer has that this harness CANNOT drive at this pin, and so does NOT
 // pretend to (each is a row in src/packages/matrix.mjs, not a silent drop): pi's `BuiltInHeader`
-// logo/onboarding text, pi's status indicators (`IdleStatus`, `WorkingStatusIndicator`, ...), pi's
+// logo/onboarding text, pi's `RetryStatusIndicator`/`CountdownTimer`, pi's
+// `CompactionStatusIndicator`/`BranchSummaryStatusIndicator` and pi's own `setProgramStatus`, pi's
 // theme-selection dialog, pi's `getEditorTheme()` (the harness re-derives the same object from pi's
-// exported `theme` proxy and `getSelectListTheme`), pi's ModelSelector/OAuth/Login dialogs, and
-// pi's `AgentSessionRuntime` behind `InteractiveMode`.
+// exported `theme` proxy and `getSelectListTheme`), pi's ModelSelector/OAuth/Login dialogs, pi's
+// `AgentSessionRuntime` behind `InteractiveMode`, and pi's `↳ ... to edit all queued messages`
+// dequeue hint (this dock claims pi's app.interrupt/app.exit/app.clear actions only, never pi's
+// `app.message.dequeue`).
 //
 // Pure: it builds pi components from values handed in (pi-durable's TranscriptItem/EntryRecord,
 // LiveState, pi-durable's usage plane, pi's ModelRecord). It never opens storage and never mutates
@@ -28,7 +43,7 @@
 import { AssistantMessageComponent, calculateContextTokens, CompactionSummaryMessageComponent, CustomMessageComponent, CustomEditor, FooterComponent, SkillInvocationMessageComponent, Theme, ToolExecutionComponent, UserMessageComponent, getMarkdownTheme, getSelectListTheme, initTheme, keyHint, keyText } from "@earendil-works/pi-coding-agent";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Box, CombinedAutocompleteProvider, Container, KeybindingsManager, ScrollView, Spacer, TUI_KEYBINDINGS, Text, VStack } from "@earendil-works/pi-tui";
+import { Box, CombinedAutocompleteProvider, Container, KeybindingsManager, ScrollView, Spacer, TUI_KEYBINDINGS, Text, TruncatedText, VStack } from "@earendil-works/pi-tui";
 import { AssistantEntry, CompactionEntry, ResetEntry, SystemEntry, ToolResultEntry, UserEntry } from "@earendil-works/pi-durable";
 
 /** The two global slots pi's theme proxy reads (theme/theme.js `THEME_KEY`, `THEME_KEY_OLD`), so
@@ -157,9 +172,13 @@ function readPiAppKeybindings() {
 export function piDockOf(ui, { userBindings = null, appKeys = ["app.interrupt", "app.exit", "app.clear"], autocompleteCommands = null, cwd = null, autocompleteMaxVisible = null } = {}) {
  const definitions = { ...TUI_KEYBINDINGS, ...piAppKeyDefaults({ only: appKeys }) };
  const keybindings = new KeybindingsManager(definitions, userBindings === null ? undefined : userBindings);
- // pi's own option ladder: the ONLY fields pi reads at this pin. There is no `history` among them, which is
- // why the seed in src/tui/pidockloop.mjs goes through pi's PUBLIC `addToHistory` rather than an argument here.
+ // pi's own option ladder at this pin: pi-tui's `EditorOptions` carries `paddingX`/`autocompleteMaxVisible`
+ // and pi's `CustomEditorOptions` adds `embedWorkingStatus`, set TRUE here so the `WorkingStatusIndicator`
+ // this surface builds renders in pi's dock BORDER (`statusContainer` stays empty), which is what pi's
+ // own editor does at :417. There is no `history` among them, which is why the seed in src/tui/pidockloop.mjs
+ // goes through pi's PUBLIC `addToHistory` rather than an argument here.
  const editor = new CustomEditor(ui, piEditorTheme(), keybindings, {
+  embedWorkingStatus: true,
   ...(autocompleteMaxVisible ? { autocompleteMaxVisible } : {}),
  });
  if (autocompleteCommands) {
@@ -552,20 +571,253 @@ export function piModelRecordOf(models, ref) {
  * here, and `keyHint` itself spells the key out of pi's table - never a hand-written `ctrl+k` string. */
 export const piDockHints = [["tui.editor.deleteToLineEnd", "to delete to end"]];
 
+/** pi's own pinned dist, addressed the way src/slashplane.mjs addresses it: `import.meta.resolve`
+ * answers the pinned package's entry file and the dist path is RELATIVE to it (`../package.json` is
+ * the package manifest, one level up). Used for pi's status-indicator classes and pi's own status
+ * wording, which this pin does not root-export - see `piStatusIndicatorClasses()` - and for nothing
+ * that the root export does offer. */
+function piDist(rel) {
+ return new URL(rel, import.meta.resolve("@earendil-works/pi-coding-agent"));
+}
+
+/** pi's `IdleStatus` and pi's `WorkingStatusIndicator` out of pi-coding-agent's OWN dist
+ * (dist/modes/interactive/components/status-indicator.js, which pi's own
+ * dist/modes/interactive/interactive-mode.js imports the same way). Both are REQUIRED here: a pin
+ * that stops shipping either THROWS rather than letting the harness draw an indicator of its own,
+ * which is what the capability matrix's row is checked against (measured at this pin: pi-coding-agent's
+ * root export (dist/index.d.ts) names NEITHER `StatusIndicator` NOR `type LoaderIndicatorOptions`, so
+ * the root cannot reach them, and pi's `WorkingStatusIndicator` ctor takes pi's `type WorkingIndicatorOptions`,
+ * declared in pi's dist/modes/interactive/components/status-indicator.d.ts:2). */
+export async function piStatusIndicatorClasses() {
+ const url = piDist("./modes/interactive/components/status-indicator.js");
+ const src = readFileSync(url, "utf8");
+ for (const [needle, what] of [
+  [/export class IdleStatus\b/, "IdleStatus"],
+  [/export class WorkingStatusIndicator\b/, "WorkingStatusIndicator"],
+ ]) {
+  if (!needle.test(src)) throw new Error(`pi-coding-agent's dist/modes/interactive/components/status-indicator.js no longer exports ${what} - the capability matrix's row no longer holds`);
+ }
+ const mod = await import(url.toString());
+ if (typeof mod?.IdleStatus !== "function" && typeof mod?.IdleStatus !== "object") throw new Error(`no IdleStatus at ${url} - a harness-made idle row would be a different product`);
+ if (typeof mod?.WorkingStatusIndicator !== "function") throw new Error(`no WorkingStatusIndicator at ${url} - a harness-made spinner would be a different product`);
+ return { idleStatus: mod.IdleStatus, workingStatusIndicator: mod.WorkingStatusIndicator };
+}
+
+/** pi's own default working message (pi's `interactiveMode.defaultWorkingMessage`), read off pi's OWN
+ * dist so the wording is pi's at this pin rather than a string copied out of pi here. */
+export function piWorkingDefaultMessage() {
+ const src = readFileSync(piDist("./modes/interactive/interactive-mode.js"), "utf8");
+ const match = /defaultWorkingMessage = "([^"]*)"/.exec(src);
+ if (!match) throw new Error("pi's dist/modes/interactive/interactive-mode.js no longer assigns defaultWorkingMessage - the capability matrix's row no longer holds");
+ return match[1];
+}
+
+/** pi's OWN words for its queued-message rows, read off pi's own dist: pi's
+ * `updatePendingMessagesDisplay()` (dist/modes/interactive/interactive-mode.js:4005) colours each row
+ * `theme.fg("dim", `Steering: ${message}`)` / `theme.fg("dim", `Follow-up: ${message}`)` (measured: exactly
+ * two matches at :4015 and :4019), so the words come out of pi's own rows rather than being typed here. */
+export function piPendingMessageWords() {
+ const src = readFileSync(piDist("./modes/interactive/interactive-mode.js"), "utf8");
+ const words = [...new Set([...src.matchAll(/theme\.fg\("dim", `([A-Za-z-]+): \$\{message\}`\)/g)].map((match) => match[1]))];
+ if (words.length !== 2 || words[0] !== "Steering" || words[1] !== "Follow-up") throw new Error(`pi's interactive layer labels its queued message rows ${words.join("/")} - the capability matrix's row no longer holds`);
+ return { steering: words[0], followUp: words[1] };
+}
+
+/** pi's queued-message rows inside pi's OWN `pendingMessages` container: pi's
+ * `updatePendingMessagesDisplay()` (dist/modes/interactive/interactive-mode.js:4005) adds a `Spacer(1)`
+ * and then ONE `TruncatedText(theme.fg("dim", `Steering: ${message}`), 1, 0)` per queued message, then the
+ * same for its follow-ups, so pi shows the user's row BEFORE the model replies. The queue itself is pi-durable's
+ * InboxDoc (the caller reads it through src/rpc.mjs' `queuedInputs`), so the order shown is pi-durable's admission
+ * order and the words are pi's.
+ *
+ * pi's dequeue hint (`↳ ... to edit all queued messages`, the next line of that method) is NOT painted here:
+ * this dock claims pi's app.interrupt/app.exit/app.clear actions only and never pi's `app.message.dequeue`,
+ * so the hint would promise an edit this surface cannot do (the capability matrix names it as a row). */
+export function piPendingMessageRows({ steeringQueue = null, followUpQueue = null, words = piPendingMessageWords() }) {
+ const rows = (items, word) => (Array.isArray(items) ? items.filter((item) => typeof item === "string") : []).map((message) => new TruncatedText(piColour("dim", `${word}: ${message}`), 1, 0));
+ const all = [...rows(steeringQueue, words.steering), ...rows(followUpQueue, words.followUp)];
+ if (!all.length) return { rows: [], container: null };
+ // pi-tui's `Container` takes NO constructor arguments (dist/tui.js: `export class Container { children
+ // = []; ... }`), so pi's rows have to be mounted with `addChild` or the slot piScreen hands the dock
+ // paints nothing.
+ const container = new Container();
+ container.addChild(new Spacer(1));
+ for (const row of all) container.addChild(row);
+ return { rows: all, container };
+}
+
+/** pi's own words for a MODEL-SELECTION status row, read off pi's OWN dist rather than typed here: pi's
+ * `handleModelCommand(searchTerm)` (dist/modes/interactive/interactive-mode.js:4465) prints
+ * `this.showStatus(`Model: ${model.id}`)` after `this.session.setModel(model, { persist: false })`, and pi's
+ * `showModelSelector`'s `selectModel(model, persist)` (:4597) prints
+ * `persist ? `Default model: ${model.provider}/${model.id}` : `Model: ${model.id}``. A regex over pi's own
+ * `showStatus(...)` calls returns EXACTLY those two templates at this pin (measured: the only two
+ * `showStatus` templates in pi's file that name `${model.id}`), and a pin that renames either THROWS, so
+ * the row a run paints is pi's wording and not a paraphrase. `persisted` names pi's SETTINGS-writing arm,
+ * which this harness never reaches (it changes the conversation's own ModelRef through pi-durable's
+ * `set_model`, never pi's settings default), so that word is offered here but painted only if a caller
+ * really persists - see src/packages/matrix.mjs's row.
+ */
+export function piModelStatusWords() {
+ const src = readFileSync(piDist("./modes/interactive/interactive-mode.js"), "utf8");
+ const calls = [...src.matchAll(/showStatus\(([^)]*?)\)/g)].map((call) => call[1]);
+ const words = [...new Set(calls.flatMap((call) => [...call.matchAll(/`([^`]*)`/g)].map((template) => template[1])))].filter((template) => template.includes("${model.id}"));
+ if (words.length !== 2 || words[0] !== "Model: ${model.id}" || words[1] !== "Default model: ${model.provider}/${model.id}") {
+  throw new Error(`pi's interactive layer spells its model-selection status ${words.join(" | ") || "nowhere"} - the capability matrix's row no longer holds`);
+ }
+ return { model: words[0], persisted: words[1] };
+}
+
+/** pi's model status MESSAGE: pi's OWN template with pi's OWN placeholders filled from pi-durable's model
+ * record (the `{ id, provider }` `piModelOf()` answers), never from a sentence written in this file. */
+export function piModelStatusMessage(words, model, { persisted = false } = {}) {
+ const template = persisted ? words.persisted : words.model;
+ return template
+  .replace("${model.provider}", String(model?.provider ?? ""))
+  .replace("${model.id}", String(model?.id ?? ""));
+}
+
+/** pi's `ThemedText`, the component pi's `showStatus` colours its status row with
+ * (dist/modes/interactive/components/themed-text.js: `export class ThemedText extends Text`). pi-tui's
+ * root export names no `ThemedText` (measured at this pin: its dist/index.d.ts exports `Text`, `Spacer`,
+ * `TruncatedText`, `Container` and nothing themed) and pi-coding-agent's own dist/index.d.ts names neither,
+ * so it comes through the same deep file-URL import `piStatusIndicatorClasses()` already uses. pi's
+ * `ThemedText` REBUILDS its text from `build()` after every `invalidate()`, which is what lets pi's ONE
+ * status row show a NEW message without appending another row; a pin that stops shipping it THROWS rather
+ * than letting the harness colour a row of its own. */
+export async function piThemedTextClass() {
+ const url = piDist("./modes/interactive/components/themed-text.js");
+ const src = readFileSync(url, "utf8");
+ if (!/export class ThemedText extends Text\b/.test(src)) {
+  throw new Error(`${url} no longer exports pi's ThemedText - a harness-coloured status row would be a different product`);
+ }
+ const mod = await import(url.toString());
+ if (typeof mod?.ThemedText !== "function") throw new Error(`no ThemedText at ${url} - a harness-coloured status row would be a different product`);
+ return mod.ThemedText;
+}
+
+/** pi's `showStatus(message)` (dist/modes/interactive/interactive-mode.js:3222), spelled as pi spells it:
+ * pi looks at the LAST TWO children of pi's `chatContainer`; when they are the spacer and the themed text
+ * pi's PREVIOUS `showStatus` added, pi REPLACES the message in that same row (`lastStatusMessage = message`
+ * then `lastStatusText.invalidate()`, which makes pi's `ThemedText` rebuild from `build()`) and returns -
+ * that is pi's own "back-to-back status messages update the previous line instead of spamming the chat" rule;
+ * otherwise pi adds ONE `Spacer(1)` plus ONE `ThemedText(() => theme.fg("dim", ...), 1, 0)`. Only pi's `dim`
+ * token is touched, through this file's own `piColour`, which reads pi's installed theme slot. pi keeps
+ * `lastStatusSpacer`/`lastStatusText`/`lastStatusMessage` on its instance (its :289-:291 fields); a caller
+ * here keeps them in `state` instead. Returns `{ added }` so a caller/capture can count the rows pi drew. */
+export function piStatusRow({ chatContainer, message, state, themedText }) {
+ const children = chatContainer.children;
+ const last = children.length > 0 ? children[children.length - 1] : undefined;
+ const secondLast = children.length > 1 ? children[children.length - 2] : undefined;
+ if (last && secondLast && last === state.lastStatusText && secondLast === state.lastStatusSpacer) {
+  state.lastStatusMessage = message;
+  state.lastStatusText.invalidate();
+  return { added: false, row: state.lastStatusText };
+ }
+ const spacer = new Spacer(1);
+ state.lastStatusMessage = message;
+ const text = new themedText(() => piColour("dim", state.lastStatusMessage), 1, 0);
+ chatContainer.addChild(spacer);
+ chatContainer.addChild(text);
+ state.lastStatusSpacer = spacer;
+ state.lastStatusText = text;
+ return { added: true, row: text };
+}
+
+/** pi's own `isEmbeddedStatus(editor)` (dist/modes/interactive/interactive-mode.js:99), spelled as pi's
+ * four tests: the editor carries `embedWorkingStatus`, it is exactly true, it carries
+ * `setWorkingStatusIndicator`, and that is a function. */
+export function piEmbeddedStatus(editor) {
+ return "embedWorkingStatus" in editor && editor.embedWorkingStatus === true && "setWorkingStatusIndicator" in editor && typeof editor.setWorkingStatusIndicator === "function";
+}
+
+/** pi's own colour for an EMBEDDED status (pi's `showWorkingStatusIndicator`,
+ * dist/modes/interactive/interactive-mode.js:1931): pi colours an embedded indicator with pi's editor
+ * border colour, falling back to pi's thinking-border colour for the session's thinking level. The
+ * fallback reads pi's installed theme instance - the same slot pi's own `theme` proxy (theme/theme.js:507)
+ * returns `globalThis[THEME_KEY][prop]` from - so no hue is invented and no level list is retyped here. */
+export function piEmbeddedStatusColour(editor, thinkingLevel = "off") {
+ if (!piEmbeddedStatus(editor)) return null;
+ if (editor.borderColor) return editor.borderColor;
+ const colour = globalThis[PI_THEME_KEYS[0]]?.getThinkingBorderColor?.(thinkingLevel);
+ if (!colour) throw new Error("pi's installed theme answers no getThinkingBorderColor - the capability matrix's row no longer holds");
+ return colour;
+}
+
+/** pi's animated status INDICATOR, through pi-coding-agent's OWN `IdleStatus` and
+ * `WorkingStatusIndicator` classes (see `piStatusIndicatorClasses()`) over pi-tui's `Loader`:
+ * `show()` is pi's `showStatusIndicator` ladder (dispose the previous indicator, then hand the new one
+ * to pi's editor when pi's `setEditorWorkingStatusIndicator` can embed it, and only otherwise return it
+ * so the caller adds it to pi's status container), and `clear()` is pi's `clearStatusIndicator` (dispose,
+ * then pi re-adds its ONE `IdleStatus` only when the surface is `regular` mode with pi's
+ * `ui.getClearOnShrink()` on, pi's :1923 arm). pi's `Loader` starts an animation interval in its
+ * constructor and pi's `StatusIndicator.dispose()` stops it, so `stop()` disposes whatever is still
+ * live and pidockloop.mjs calls it on EVERY exit path. No frame, no colour and no status word is
+ * spelled here: frames/interval are pi's `Loader` defaults (pi's `WorkingIndicatorOptions` stays null),
+ * colours are pi's installed palette, and the message comes from `piWorkingDefaultMessage()`. */
+export async function piStatusIndicatorSurface({ ui, editor, thinkingLevel = "off" }) {
+ const { idleStatus: idleClass, workingStatusIndicator: workingClass } = await piStatusIndicatorClasses();
+ let idle = null; // pi's ONE `this.idleStatus` field (its :273 initialiser), built once.
+ let active = null;
+ let embedded = false;
+ const handOver = (indicator) => {
+  if (!piEmbeddedStatus(editor)) return false;
+  editor.setWorkingStatusIndicator(indicator);
+  return true;
+ };
+ const show = (indicator) => {
+  active?.dispose();
+  active = indicator;
+  embedded = handOver(indicator);
+  return embedded ? null : indicator;
+ };
+ return {
+  activeIndicator: () => active,
+  embedded: () => embedded,
+  show,
+  // pi's own construction (pi's :1934): (ui, message, indicator options, colour). `options` stays null
+  // unless the caller passes pi's `WorkingIndicatorOptions`, so pi's Loader defaults animate.
+  showWorking(message, options = null) { return show(new workingClass(ui, message, options, piEmbeddedStatusColour(editor, thinkingLevel) ?? undefined)); },
+  // pi's idle row: pi adds its ONE IdleStatus to its status container while nothing runs.
+  showIdle() { idle ??= new idleClass(); return idle; },
+  // pi's re-add arm after clearing (its :1927): only after a NON-embedded clear, in `regular` mode.
+  clear(kind) {
+   if (kind && active?.kind !== kind) return null;
+   const cleared = active;
+   const wasEmbedded = embedded;
+   cleared?.dispose();
+   active = null;
+   embedded = false;
+   handOver(null);
+   return cleared && !wasEmbedded ? showIdle() : null;
+  },
+  // pi's two row forms at a width: its `IdleStatus.render(width)` and its Loader's border form.
+  idleRow(width) { return (idle ??= new idleClass()).render(width); },
+  renderInBorder(width) { return active ? active.renderInBorder(width) : null; },
+  // pi's Loader.stop() for whatever is live, so pi's animation interval is gone (required on exit).
+  stop() { active?.dispose(); active = null; embedded = false; },
+ };
+}
 /** pi's status rows from pi-durable's `LiveState` (nothing is guessed: no run means an idle row, and
  * the partial text is pi-durable's throttled `generation.message`, its tool rows are `ToolSlot`s), then
  * pi's OWN hint rows for `piDockHints` - and only for an action pi's table actually BINDS: pi's `keyText`
  * reads the keys back out of pi's keybinding table and answers "" for an action pi binds no key to
  * (pi's own `keyHint` would then draw a bare description), so an action pi does not bind contributes NO
- * row rather than a hint with no key in front of it. */
-export function piStatusRows(live, { hints = piDockHints, width = Infinity } = {}) {
+ * row rather than a hint with no key in front of it.
+ *
+ * `statusLabel` (default true) keeps pi-durable's OWN `running`/`settling`/`idle` WORD row. pi's own status
+ * row while a run is in flight is its animated `WorkingStatusIndicator` (src/tui/pidockloop.mjs shows pi's
+ * through pi's dock border), so the pi-style screen passes false: pi's spinner REPLACES that word row rather
+ * than sitting next to a harness-invented one, and pi's tool row and pi's key-hint rows stay. */
+
+export function piStatusRows(live, { hints = piDockHints, width = Infinity, statusLabel = true } = {}) {
  const rows = [];
  const partial = textOf(live?.generation?.message);
  const tools = Array.isArray(live?.tools) ? live.tools : [];
  const label = live?.run ? "running" : partial || tools.length ? "settling" : "idle";
  const accent = (text) => piColour("accent", text);
  const dim = (text) => piColour("dim", text);
- rows.push(new Text(`${accent(label)}${partial ? ` ${partial}` : ""}`, 0, 0));
+ if (statusLabel) rows.push(new Text(`${accent(label)}${partial ? ` ${partial}` : ""}`, 0, 0));
  if (tools.length) {
   rows.push(new Text(dim(tools.map((slot) => `${slot?.name ?? "tool"} ${slot?.status ?? "?"}`).join("; ")), 0, 0));
  }

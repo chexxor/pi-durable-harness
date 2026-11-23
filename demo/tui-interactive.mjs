@@ -30,7 +30,14 @@ import { request, ownerAlive } from "../src/attach.mjs";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { parseArgs } from "node:util";
 
-const { positionals: positionals, values: values } = parseArgs({ allowPositionals: true, strict: false, allowShort: true });
+// MEASURED 2026-11-23: called bare, parseArgs declares NOTHING, so every `--flag` here became a BOOLEAN
+// and its value fell through as a positional - the documented `--store <path>` form then crashed
+// (`openStore(true)` -> `TypeError: The "paths[0]" argument must be of type string. Received type boolean (true)`,
+// captured in .tmp/tui-int.plain and .tmp/tuiint-run1.plain), and `--conversation 1` reached readEntries
+// as `true` (`Error: no conversation true in this store`). The flags this file's own usage line advertises
+// are now DECLARED string options so they take their value; the bare positional store (the only form that
+// ever worked before) still works, because strict:false keeps filling `positionals`.
+const { positionals: positionals, values: values } = parseArgs({ allowPositionals: true, strict: false, allowShort: true, options: { store: { type: "string" }, conversation: { type: "string" }, "writer-socket": { type: "string" }, "hardware-cursor": { type: "string" } } });
 const storePath = values["store"] ?? positionals[0];
 // --writer-socket: the socket the OWNING session serves (see demo/attach-writer.mjs and docs/world/reference/attach.md).
 // Given one, a submitted line is handed over that transport and lands on the owner's mutation line
@@ -45,9 +52,15 @@ if (!storePath) {
 
 const store = await openStore(storePath, { readOnly: true });
 const conversations = await listConversations(store, { limit: 10 });
-const conversationId = values["conversation"] ?? conversations?.items?.[0]?.id;
+// MEASURED 2026-11-23: src/readapi.mjs' listConversations returns a PLAIN ARRAY of rows (its own header
+// says "so this stays a plain array"), not a Page - reading `conversations.items` here was undefined for
+// every store, so the viewer refused to open even the store it had just seeded
+// (measured: `node scripts/ptydrive.mjs ... -- node demo/tui-interactive.mjs .tmp/tuiint/store.sqlite`
+// printed `no conversation to view in .tmp/tuiint/store.sqlite: listConversations found 0` while the
+// store really holds conversation 1, seen by a direct listConversations read of the same file).
+const conversationId = values["conversation"] ?? conversations?.[0]?.id;
 if (!conversationId) {
- console.error(`no conversation to view in ${storePath}: listConversations found ${conversations?.items?.length ?? 0}`);
+ console.error(`no conversation to view in ${storePath}: listConversations found ${conversations?.length ?? 0}`);
  process.exit(1);
 }
 

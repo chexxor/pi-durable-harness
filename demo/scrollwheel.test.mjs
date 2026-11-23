@@ -38,7 +38,8 @@ import { mkdtempSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { ScrollView, Text, TuiAltScreen, stripTerminalSequences, getKeybindings } from "@earendil-works/pi-tui";
-import { piDockOf } from "../src/tui/piscreen.mjs";
+import { initTheme, keyHint } from "@earendil-works/pi-coding-agent";
+import { piDockOf, piDockHints } from "../src/tui/piscreen.mjs";
 
 const ROOT = process.cwd();
 const CLI = join(ROOT, "cli.mjs");
@@ -62,11 +63,24 @@ function mkui() {
 // pi's transient scrollbar thumb and pi's own Box border glyph, only ever READ here.
 const THUMB = new RegExp("[\u2502\u2503]$");
 const thumbRows = (rows) => rows.filter((line) => THUMB.test(line)).length;
-// pi-durable's status row (`idle` with no run) closes the transcript document, and pi's footer rows live BELOW
-// the ScrollView, so the region compared across frames is everything above that status row.
+// pi's dock draws its hint row FIRST (pi's `keyHint("tui.editor.deleteToLineEnd", "to delete to end")`, the
+// same pair src/tui/piscreen.mjs' `piDockHints` registers), and pi's transcript ScrollView sits ABOVE that dock,
+// so the region compared across frames is everything above pi's own hint row. A frame with NO such row gives an
+// EMPTY region rather than the whole frame, so a pin that moves pi's dock cannot quietly compare blank rows.
+initTheme(); // pi's `keyHint` reads pi's installed theme slot; the row is compared after pi-tui's
+// `stripTerminalSequences`, so only pi's WORDS and pi's own key name are compared, never a colour.
+const HINT = stripTerminalSequences(keyHint(...piDockHints[0])).trim();
 function regionRows(rows) {
- const end = rows.findIndex((line) => line.trim() === "idle");
- return rows.slice(0, end < 0 ? rows.length : end).map((line) => line.replace(/[\u2502\u2503]+$/, "").replace(/\s+$/, ""));
+ const end = rows.findIndex((line) => line.trim() === HINT);
+ return rows.slice(0, end < 0 ? 0 : end).map((line) => line.replace(/[\u2502\u2503]+$/, "").replace(/\s+$/, ""));
+}
+// The shift a whole region slid down the screen: `to` equals `from` with its bottom rows pushed off and the
+// same number of new rows entering at the top. Row TEXTS repeat (pi's faux plane answers the same word every
+// turn), so a per-row `indexOf` cannot position them - comparing the whole region string can.
+function shiftOf(from, to) {
+ const n = from.length;
+ for (let k = 1; k < n; k += 1) if (to.slice(k).join("\n") === from.slice(0, n - k).join("\n")) return k;
+ return 0;
 }
 
 // 1) pi's OWN ScrollView, in process: pi's view state, not a model of it.
@@ -237,9 +251,12 @@ record(capture.complete && capture.frames.length >= 8,
 record(endView.length > 0 && thumbRows(state(5)?.rows ?? []) === 0,
  "AT THE CONTENT END (the newest prompt typed, no scroll feed yet) pi paints NO scrollbar thumb and the transcript region carries rows",
  `regionRows=${endView.length} thumbs=${thumbRows(state(5)?.rows ?? [])}`);
-record(up1.length === endView.length && up1.slice(1).join("\n") === endView.slice(0, -1).join("\n") && !up1.includes(endView[endView.length - 1]),
- "ONE wheel-up gesture moves pi's transcript by EXACTLY ONE row: the row pi had at the top edge is now pi's second row, and the region's last row left the screen",
- `region=${up1.length} top=${JSON.stringify(up1[0])} dropped=${JSON.stringify(endView[endView.length - 1])}`);
+record(HINT !== "" && (state(5)?.rows ?? []).filter((line) => line.trim() === HINT).length === 1 && endView.length > 0 && endView.length < (state(5)?.rows ?? []).length,
+ "the region cut is pi's own dock boundary: pi paints pi's hint row EXACTLY ONCE per frame, and the region compared across frames stops there (pi's draft box and footer rows live below it, not in pi's ScrollView)",
+ `hint=${JSON.stringify(HINT)} hintRows=${(state(5)?.rows ?? []).filter((line) => line.trim() === HINT).length} regionRows=${endView.length} frameRows=${(state(5)?.rows ?? []).length}`);
+record(up1.length === endView.length && up1.slice(1).join("\n") === endView.slice(0, -1).join("\n") && up1[up1.length - 1] !== endView[endView.length - 1],
+ "ONE wheel-up gesture moves pi's transcript by EXACTLY ONE row: the row pi had at the top edge is now pi's second row (whole-region string equality, which no two-row jump can satisfy), and pi's bottom edge now shows a DIFFERENT row than before, so the region's last row moved off",
+ `region=${up1.length} top=${JSON.stringify(up1[0])} bottomEdge=${JSON.stringify(up1[up1.length - 1])} wasBottom=${JSON.stringify(endView[endView.length - 1])}`);
 record(up2.length === up1.length && up2.slice(1).join("\n") === up1.slice(0, -1).join("\n"),
  "the NEXT wheel-up gesture moves by ONE more row (pi's accelerator answers one line per NEW gesture, and every feed is one write 0.9s later)",
  `region=${up2.length} top=${JSON.stringify(up2[0])}`);
@@ -249,11 +266,11 @@ record(thumbRows(state(6)?.rows ?? []) > 0 && thumbRows(state(7)?.rows ?? []) > 
 record(back.join("\n") === up1.join("\n"),
  "ONE wheel-down gesture puts pi's view back EXACTLY where the first wheel-up left it (one row back, no snap to the bottom)",
  `rows=${back.length} top=${JSON.stringify(back[0])}`);
-const shared = back.filter((row) => row.trim() && pageUp.includes(row));
-const shift = (row) => pageUp.indexOf(row) - back.indexOf(row);
-record(shared.length > 0 && shared.every((row) => shift(row) >= 2),
+const pageShift = shiftOf(back, pageUp);
+const survivors = back.slice(0, back.length - pageShift).filter((row) => row.trim());
+record(pageShift >= 2 && survivors.length > 0,
  "pi's pageUp JUMPS further than one wheel line: every row still on screen sits LOWER on the screen by the same amount (a page, not a wheel tick)",
- `shared=${shared.length} shift=${[...new Set(shared.map(shift))].join(",")} pageTop=${JSON.stringify(pageUp[0] ?? "blank")}`);
+ `shift=${pageShift} shared=${back.length - pageShift} survivors=${survivors.length} pageTop=${JSON.stringify(pageUp[0] ?? "blank")}`);
 record(pageDown.join("\n") === back.join("\n"),
  "pi's pageDown pages pi's view BACK to exactly where pi's pageUp left off (the same rows in the same places)",
  `rows=${pageDown.length} top=${JSON.stringify(pageDown[0])} backTop=${JSON.stringify(back[0])}`);

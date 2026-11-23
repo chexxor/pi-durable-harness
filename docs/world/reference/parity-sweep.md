@@ -19,10 +19,10 @@ Status words, identical in the matrix, in `docs/world/reference/package-support.
   authority, not pi's marketing copy. **15** of them enumerate a surface this harness claims; the sweep walked
   the **7** that describe the surfaces the reported symptoms live on — `tui.md`, `keybindings.md`,
   `slash-commands.md`, `cli.md`, `sessions.md`, `compaction.md`, `configuration.md` — and the audit walks all 15.
-* Those 7 docs hold **228 harvested caps**, claimed by **43 distinct matrix rows** out of 139
-  (46 doc-level mentions − 3 rows claimed by two docs). Reconciled with EXACT `names` matching:
-  **60 native / 45 shimmed / 112 unsupported / 11 covered by harness code only** (no row names them — listed below).
-* All 15 docs, all caps: **443 capabilities over 139 rows (51 shimmed / 66 unsupported / 22 native)**, every doc at
+* Those 7 docs hold **228 harvested caps**, claimed by **45 distinct matrix rows** out of 144
+  (48 doc-level mentions − 3 rows claimed by two docs). Reconciled with EXACT `names` matching:
+  **60 native / 46 shimmed / 111 unsupported / 11 covered by harness code only** (no row names them — listed below).
+* All 15 docs, all caps: **443 capabilities over 144 rows (54 shimmed / 67 unsupported / 23 native)**, every doc at
   100 %: tui.md 18/18 · keybindings.md 90/90 · configuration.md 20/20 · slash-commands.md 27/27 · cli.md 64/64 ·
   sessions.md 7/7 · compaction.md 2/2 · packages.md 3/3 · extensions.md 130/130 · rpc.md 7/7 · rpc-commands.md 36/36 ·
   json.md 1/1 · message-types.md 13/13 · rpc-extension-ui.md 9/9 · session-format.md 16/16 — sums to 443.
@@ -38,7 +38,7 @@ Each line is `pi's own heading (caps) :: row status :: row capability :: the cap
 
 | pi's heading | caps | row |
 | --- | --- | --- |
-| Compose built-in components | 13 | **native** `pi-tui components this harness composes` (2: `TruncatedText` `Container`) · **native** `pi-tui's fullscreen screen and layout pieces (pi's window, not pi's row print)` (3: `VStack` `Spacer` `ScrollView`) · **REFUSED BY NAME** `pi-tui's dialogs and layout pieces this harness does not compose (the window uses the rows above)` (8: `Markdown` `Image` `HStack` `SelectList` `SettingsList` `Loader` `CancellableLoader` `MouseRegion`) |
+| Compose built-in components | 13 | **native** `pi-tui components this harness composes` (2: `TruncatedText` `Container`) · **native** `pi-tui's fullscreen screen and layout pieces (pi's window, not pi's row print)` (3: `VStack` `Spacer` `ScrollView`) · **REFUSED BY NAME** `pi-tui's dialogs and layout pieces this harness does not compose (the window uses the rows above)` (7: `Markdown` `Image` `HStack` `SelectList` `SettingsList` `CancellableLoader` `MouseRegion`) · **shimmed** `pi's animated working-status indicator and its idle row, drawn IN pi's own dock border` (1: `Loader`) |
 | Handle keyboard input and focus | 2 | **native** `pi's in-TUI editor as the input dock` (2: `KeybindingsManager` `CustomEditor`) |
 | Build a minimal custom screen | 3 | **REFUSED BY NAME** the dialogs row again (3: `Input` `Editor` `Focusable`) — pi's `ctx.ui` lifecycle belongs to the extension-UI plane, which is refused by name; a bridged extension that calls `ctx.ui` throws rather than hanging on a dialog nothing renders |
 
@@ -54,7 +54,7 @@ Each line is `pi's own heading (caps) :: row status :: row capability :: the cap
 | Application | 6 | **shimmed** `pi's app-key defaults for the dock (the keystrokes that cancel, clear and exit)` (3: `app.interrupt` `app.clear` `app.exit`) · **REFUSED BY NAME** `pi's message/tree/tools/clipboard/external-editor/suspend keybindings (no carrier at this dock)` (3: `app.suspend` `app.editor.external` `app.clipboard.pasteImage`) |
 | Sessions | 10 | **REFUSED BY NAME** `pi's session-picker and tree-navigator keybindings (no pi session picker or tree navigator is composed here)` (10: `app.session.new` `.tree` `.fork` `.resume` `.togglePath` `.toggleSort` `.toggleNamedFilter` `.rename` `.delete` `.deleteNoninvasive`) |
 | Models and Thinking | 7 | **REFUSED BY NAME** `pi's model/model-list/thinking keybindings (the selector dialogs they open are refused elsewhere)` (7: `app.model.select` `.cycleForward` `.cycleBackward` `app.models.save` `app.thinking.cycle` `.save` `.toggle`) |
-| Display and Message Queue | 4 | **REFUSED BY NAME** the message/tree/tools/… row (4: `app.tools.expand` `app.message.copy` `.followUp` `.dequeue`) |
+| Display and Message Queue | 4 | **REFUSED BY NAME** the message/tree/tools/… row (3: `app.tools.expand` `app.message.copy` `app.message.followUp`) · **REFUSED BY NAME** `pi's PERSISTED model arm and pi's queued-message EDIT action (the two pi words this surface names but never paints)` (1: `app.message.dequeue`) |
 | Tree Navigation | 11 | **REFUSED BY NAME** the session-picker/tree-navigator row (11: `app.tree.foldOrUp` `.unfoldOrDown` `.editLabel` `.toggleLabelTimestamp` `.filter.default` `.filter.noTools` `.filter.userOnly` `.filter.labeledOnly` `.filter.all` `.filter.cycleForward` `.filter.cycleBackward`) |
 | Scoped Models Selector | 5 | **REFUSED BY NAME** the model/model-list/thinking row (5: `app.models.enableAll` `.clearAll` `.toggleProvider` `.reorderUp` `.reorderDown`) |
 
@@ -102,11 +102,11 @@ HAS, spelled in the files that parse `argv` — `cli.mjs`'s parser, `src/cli-int
 `src/core.mjs` — rather than restated by a row. The audit gate counts them covered only because a file that
 actually parses `argv` spells the literal, which is what keeps them honest without a row that would only restate the parser.
 
-## Rows that serve two sweep docs (why 46 mentions collapse to 43 rows)
+## Rows that serve two sweep docs (why 48 mentions collapse to 45 rows)
 
 `shimmed :: session identity flags`, `unsupported :: pi's fork-at-invocation flag`,
 `unsupported :: pi's session metadata verbs (and pi's --name at invocation)` — each claimed by both `cli.md` and
-`sessions.md`. The other 96 of 139 rows serve pi's `packages.md`, `extensions.md`, `rpc.md`, `rpc-commands.md`,
+`sessions.md`. The other 99 of 144 rows serve pi's `packages.md`, `extensions.md`, `rpc.md`, `rpc-commands.md`,
 `json.md`, `message-types.md`, `rpc-extension-ui.md`, `session-format.md` — the same rows, in the rendered table.
 
 ## Symptom rows — the INPUT plane (a typed prompt, `/model`, dock autocomplete, up-arrow recall)
@@ -214,7 +214,7 @@ Everything else on those surfaces stays refused BY NAME in pi's own words, in th
 
 ```
 node scripts/suite.mjs                       # offline demos + audits; expect fail=0
-node scripts/audit-pi-docs.mjs               # 443 caps over pi's 15 docs, 139 rows -> PASS or it names the gap
+node scripts/audit-pi-docs.mjs               # 443 caps over pi's 15 docs, 144 rows -> PASS or it names the gap
 node scripts/audit-provenance.mjs            # provenance header in every source file
 node scripts/audit-orchestration.mjs         # no dependency on the dropped orchestration concepts
 node scripts/render-matrix.mjs > docs/world/reference/package-support.md   # the ONLY way this table changes

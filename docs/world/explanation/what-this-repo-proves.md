@@ -4,7 +4,7 @@ Kind: explanation. This page answers one question: when a command here prints PA
 prove, and what did it not. It gives no steps to follow and states no flag surface; those live in the
 how-to and reference pages.
 
-Measured at tree `1c851ef7c8fbb3199559b67b5d521e941ecd9b5d`, pin `v1.5.1`
+Measured at tree `23c249ea0de0e39c9d5ccb7bbd18e950cab48af7`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`). Every number below carries the command that prints it,
 so a maintainer on a later tree re-measures rather than trusts.
 
@@ -32,8 +32,8 @@ node scripts/suite.mjs
 The run opens with one provenance line and ends with one tally:
 
 ```text
-PROVENANCE tree=1c851ef7c8fbb3199559b67b5d521e941ecd9b5d branch=main uncommitted=0 node=v24.22.1 host=linux 7.2.15-300.fc45.x86_64 pin=v1.5.1 dependencySet=lockfile-released pinReport=offline
-SUITE pass=26 fail=0 demos+audits=26 (tree=1c851ef7c8fbb3199559b67b5d521e941ecd9b5d)
+PROVENANCE tree=23c249ea0de0e39c9d5ccb7bbd18e950cab48af7 branch=main uncommitted=23 node=v24.22.1 host=linux 7.2.15-300.fc45.x86_64 pin=v1.5.1 dependencySet=lockfile-released pinReport=offline
+SUITE pass=26 fail=0 demos+audits=26 (tree=23c249ea0de0e39c9d5ccb7bbd18e950cab48af7)
 ```
 
 Read the two lines together. The tally counts the demos in `demo/` plus the six audits named in `scripts/suite.mjs`'s
@@ -52,7 +52,7 @@ reports a verdict prints the tree and the dependency set that produced it.
 `node scripts/audit-pi-docs.mjs` answers:
 
 ```text
-PI-DOC AUDIT PASS: 443 capabilities enumerated by pi's 15 docs are each named by a matrix row (139 rows (51 shimmed / 66 unsupported / 22 native)) or called by harness source
+PI-DOC AUDIT PASS: 443 capabilities enumerated by pi's 15 docs are each named by a matrix row (144 rows (54 shimmed / 67 unsupported / 23 native)) or called by harness source
 ```
 
 Those counts exist because pi's docs are vendored into `node_modules` at the pin, and the audit enumerates

@@ -3,7 +3,7 @@ Claim: the provenance audit walks each tree once, so its count and its table nam
 Kind: claim. Area: features. This page records one measured finding, and
 `scripts/audit-claim-drift.mjs` re-runs its command on every suite run.
 
-Measured at tree `e01ddbc09448ce2c10b5a69e05bda587b6ed8fed`, pin `v1.5.1`
+Measured at tree `23c249ea0de0e39c9d5ccb7bbd18e950cab48af7`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`).
 
 ## The finding, closed
@@ -64,7 +64,7 @@ closed_by: checkpoint-claims-current
 claim: The provenance audit answers 71/71 for the 72 tracked .mjs files (its own file excluded by name) and its generated table holds 73 rows, 73 of them unique.
 command: node scripts/audit-provenance.mjs; node scripts/audit-provenance.mjs --markdown | grep -c '^| '; node scripts/audit-provenance.mjs --markdown | grep '^| ' | sort -u | wc -l; git ls-files '*.mjs' | wc -l; git ls-files '*.mjs' | grep -c '^scripts/audit-provenance.mjs$'
 exit: 0
-tree: e01ddbc09448ce2c10b5a69e05bda587b6ed8fed
+tree: 23c249ea0de0e39c9d5ccb7bbd18e950cab48af7
 pin: dd30101cfc5b0609411dd80b6f93adbc14db14cf
 absent: (re-walked the first three|twice the files it audits)
 output:

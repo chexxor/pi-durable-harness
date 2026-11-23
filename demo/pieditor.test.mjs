@@ -316,12 +316,16 @@ async function main() {
  record(/[0-9.]+\s*%\s*\/\s*[0-9.]+k/.test(ptyText) && /[↑↓][0-9]/.test(ptyText) && /[RW][0-9]/.test(ptyText),
   "under an allocated terminal pi's footer prints committed-token and cache words plus its context%/contextWindow pair",
   `words=${JSON.stringify(ptyText.match(/[0-9.]+\s*%\s*\/\s*[0-9.]+k/g)?.slice(0, 2))} arrows=${/[↑↓][0-9]/.test(ptyText)}`);
- // pi's alt screen overpaints the FRONT of the driver's stderr lines as it repaints, so these claims match pi-durable's
- // own words anywhere in the paint (the identity triple, and the summary tail) rather than a line prefix.
+ // pi's alt screen overpaints the FRONT of the driver's stderr lines as it repaints, so these claims match
+ // pi-durable's own words anywhere in the paint (the driver's summary tail), rather than a line prefix; the
+// ack identity triple is NOT in the paint at all while pi's window is open (src/tui/pidockloop.mjs' piScreenAckLine).
  const ptyAcks = [...ptyText.matchAll(/requestId=(\S+) submissionId=(\d+) status=(\w+)/g)];
- record(ptyAcks.length === 1 && ptyAcks[0]?.[3] === "placed",
-  "one terminal keystroke line became exactly ONE submission acknowledged by the dock (the bare `quit` line admitted nothing)",
-  `acks=${JSON.stringify(ptyAcks.map((m) => m[0]))}`);
+ // pi's alt screen overpaints the FRONT of the driver's stderr lines, so the summary tail is read off pi-tui's
+// OWN raw capture (ptydrive keeps the painted bytes in `screen`), where the line is still contiguous.
+ const ptySummary = /session: submitted=(\d+)/.exec(ptyRun.screen) ?? ["", ""];
+ record(ptyAcks.length === 0 && ptySummary[1] === "1",
+  "one terminal keystroke line became exactly ONE submission acknowledged by the dock (the bare `quit` line admitted nothing): with pi's window open the ack identity triple stays OFF the paint and the driver's own summary tail counts it instead",
+  `acks=${JSON.stringify(ptyAcks.map((m) => m[0]))} summarySubmitted=${JSON.stringify(ptySummary[0].slice(-60))}`);
  const ptyLeave = /[^\r\n]*cancelled=\d+[^\r\n]*/.exec(ptyText) ?? [""];
  record(/cancelled=\d+ quit=quit/.test(ptyText),
   "the driver named WHY it left, so the quit path is visible rather than inferred",

@@ -2,7 +2,7 @@
 
 Kind: how-to. One task, its steps, and the check that says it worked.
 
-Measured at tree `0687bc1e8f4f585c2e50d42b18526b51015462c1`, pin `v1.5.1`
+Measured at tree `23c249ea0de0e39c9d5ccb7bbd18e950cab48af7`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`).
 
 ## The task
@@ -58,7 +58,7 @@ node cli.mjs --store .tmp/switch/b.sqlite --cwd .tmp/switch --mode json --faux "
 ```
 
 ```text
-{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"checked"}],"api":"faux:1795124129753:5bgqdeatz5","provider":"faux","model":"faux-1","usage":{"input":0,"output":2,"cacheRead":0,"cacheWrite":3303,"totalTokens":3305,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},"stopReason":"stop","timestamp":1795124129753,"thinkingLevel":"off"}}
+{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"checked"}],"api":"faux:1795446554976:iounuvjd1fh","provider":"faux","model":"faux-1","usage":{"input":0,"output":2,"cacheRead":0,"cacheWrite":3303,"totalTokens":3305,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},"stopReason":"stop","timestamp":1795446555312,"thinkingLevel":"off"}}
 ```
 
 `"provider":"faux"` there says pi-ai's scripted plane answered, because the command spelled `--faux`.
@@ -73,11 +73,15 @@ node cli.mjs --store .tmp/switch/c.sqlite --model nope/nope -p "hi"
 ```
 
 ```text
-warning [model]: nope/nope does not resolve against the providers this machine declares (faux, strata, strata-server)
+warning [model]: nope/nope does not resolve against the providers this machine declares (faux, strata, strata-server, deepinfra)
 the run committed no assistant text
 ```
 
-That run exits 1. The provider list in the sentence is this machine's, not a remembered one.
+That run exits 1. The provider list in the sentence is this machine's, not a remembered one: the run read
+this repo's own directory, and the list its refusal printed holds four names - one more than the same run
+printed at the older tree this page was written from. The run's inventory line for the same command also
+names six package entries and five extensions, one more package entry than the five-package line the
+[first-run tutorial](../tutorial/first-run.md) quotes for a scratch directory.
 
 A provider ref beside `--faux` is refused at open, in one sentence both gates share:
 

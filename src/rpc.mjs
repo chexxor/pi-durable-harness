@@ -85,7 +85,7 @@ function textOf(message) {
 /** pi-durable's queued inputs, as pi's clear_queue/get_state see them.
  * Read from pi-durable's own InboxDoc (dist/harness/inbox.d.ts: InboxItem `{id, mode:
  * "steer"|"followUp", content}`), which IS the queue a boundary will select. */
-async function queuedInputs(parts, conversationId = parts.conversation.id, context = BACKGROUND_CONTEXT) {
+export async function queuedInputs(parts, conversationId = parts.conversation.id, context = BACKGROUND_CONTEXT) {
 	// Session.snapshot on a ConversationDocToken is pi-durable's read of that conversation's doc.
 	// @temp: a conversation that never queued anything has an inbox of {items: []} (measured).
 	const inbox = await parts.harness.snapshot(InboxDoc, conversationId, context);
@@ -468,7 +468,27 @@ export async function handle(parts, msg, emit = null) {
 	// pi starts a fresh session; here that is a fresh ownerless conversation in the SAME store,
 	// which is what pi-durable's conversation plane is. No parent-file lineage exists, so pi's
 	// `parentSession` is reported rather than guessed at.
-	 const created = await parts.harness.createConversation({ ownership: { kind: "ownerless" } }, context);
+	// THE AGENT RECORD IS CARRIED OVER, and it has to be: dist/harness/agent.d.ts's `createAgent` says
+	// "a new ownerless one starts empty", and MEASURED at this pin an input on such a conversation
+	// settles `status: "unanswered"` with pi-durable's own `reason: "no_model"` (a `/new` in the dock
+	// then paints the NEXT question with no answer row at all). `ConversationCreateOptions.agent` is an
+	// `AgentChange`, so the fields the run's CURRENT agent states - pi's `pi.agent` AFTER any `/model`
+	// switch, because this reads `conversation.agent()` and `set_model` writes pi.agent through
+	// `configure()` - are handed over as they are. The rest of `AgentChange` (extensions, tools,
+	// modelTools) names Extension/ToolRegistration values, which an `Agent` only answers once resolved
+	// from the registry, so pi-durable resolves those again for the new conversation; `maxTurns`
+	// and `compaction` stay pi-durable's too, because pi's `/new` starts a fresh session rather than
+	// inheriting one conversation's limits.
+	 const carried = await conversation.agent(context);
+	 const created = await parts.harness.createConversation({
+		ownership: { kind: "ownerless" },
+		agent: {
+			...(carried?.model ? { model: carried.model } : {}),
+			...(carried?.cwd ? { cwd: carried.cwd } : {}),
+			...(carried?.instructions ? { instructions: carried.instructions } : {}),
+			...(carried?.thinkingLevel ? { thinkingLevel: carried.thinkingLevel } : {}),
+		},
+	 }, context);
 	 parts.conversation = created;
 	 return { command, success: true, data: { cancelled: false, conversationId: created.id, parentSession: msg.parentSession ?? null } };
 	}

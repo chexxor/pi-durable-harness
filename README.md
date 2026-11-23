@@ -50,7 +50,7 @@ ls docs/world/claims | wc -l
 
 ```text
 v24.22.1
-SUITE pass=26 fail=0 demos+audits=26 (tree=91f9857dce0c540e964f2e984065958a56e8b35b)
+SUITE pass=26 fail=0 demos+audits=26 (tree=23c249ea0de0e39c9d5ccb7bbd18e950cab48af7)
 pin v1.5.1 (dd30101cfc5b) - 10 @earendil-works packages declared, 1.5.1/1.5.1/1.5.1/1.5.1/1.5.1/1.5.1/1.5.1/1.5.1/1.5.1/1.5.1
 10
 ```

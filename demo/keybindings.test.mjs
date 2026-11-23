@@ -34,7 +34,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { TUI_KEYBINDINGS, getKeybindings, TuiAltScreen, stripTerminalSequences } from "@earendil-works/pi-tui";
 import { keyHint, keyText, initTheme } from "@earendil-works/pi-coding-agent";
-import { piDockOf, entryText, piStatusRows } from "../src/tui/piscreen.mjs";
+import { piDockOf, entryText, piStatusRows, piWorkingDefaultMessage } from "../src/tui/piscreen.mjs";
 import { openStore, readEntries, listConversations } from "../src/readapi.mjs";
 import { loadPiResources, loadContextFiles } from "../src/packages/loader.mjs";
 import { piSettings, agentConfig } from "../src/settings.mjs";
@@ -261,6 +261,7 @@ record(topSegments === 2 && endSegments === 3,
 // TO END OF LINE, not "clear the draft": a draft whose caret sits mid-row keeps the words BEFORE the caret,
 // and a draft pi leaves EMPTY admits NOTHING. Every row checked below comes from the segment answering pi's
 // OWN ctrl+k write, and the store is read back through src/readapi.mjs' ONE opener (not through a second one).
+const PI_WORKING = piWorkingDefaultMessage(); // pi's own working word, read off pi's OWN dist (no word typed here)
 const KDIR = mkdtempSync(join(tmpdir(), "dh-ctrlk-"));
 const KSTORE = join(KDIR, "kstore.sqlite");
 const kbDrive = ["--timeout", "90", "--after", "3", "--gap", "0.9", "--winsize", "70", "30", "--keystroke", "keep drop"];
@@ -281,11 +282,11 @@ record(kbCtrlK.length === 2 && kbSegments.length >= 14,
 record(partialPaint?.rows.some((row) => row.includes("keep")) && partialPaint?.rows.every((row) => !row.includes("drop")),
  "pi's ctrl+k after FIVE pi cursorLeft keystrokes paints a row carrying pi's `keep` and NO row carries pi's `drop` (pi deleted CARET->EOL, it did NOT clear the draft and it did not keep the whole row)",
  `bytes=0b ids=${attributed("\u000b").join(",")} painted=${JSON.stringify(partialPaint?.rows ?? [])}`);
-record(wholePaint?.rows.every((row) => !row.includes("draft") && !row.includes("hello") && !row.includes("world")) && wholeNext?.rows.some((row) => row.includes("status=nothing")) && wholeNext?.rows.some((row) => row.includes("was typed")),
- "pi's ctrl+line-start then pi's ctrl+k leaves pi's draft EMPTY (no painted row in that segment carries pi's typed words), and pi's ENTER on it answers `status=nothing`/`was typed` rather than admitting a turn",
+record(wholePaint?.rows.every((row) => !row.includes("draft") && !row.includes("hello") && !row.includes("world")) && wholeNext?.rows.every((row) => !row.includes("submitted:") && !row.includes("was typed")),
+ "pi's ctrl+line-start then pi's ctrl+k leaves pi's draft EMPTY (no painted row in that segment carries pi's typed words), and pi's ENTER on it paints NO ack row AT ALL (pi-durable's `submitted: requestId=... submissionId=... status=nothing was typed` line stays off pi's screen while pi's window is open), so the store row below is the admission verdict",
  `bytes=01 then 0b painted=${JSON.stringify(wholePaint?.rows ?? [])} enter=${JSON.stringify(wholeNext?.rows ?? [])}`);
-record(partialNext?.rows.some((row) => row.includes("status=placed")),
- "pi's ENTER after the PARTIAL delete DOES admit pi's kept draft (that segment carries pi's `status=placed`), so pi's ctrl+k leaves a real draft behind rather than nothing",
+record(partialNext?.rows.some((row) => row.includes(PI_WORKING)) && partialNext?.rows.some((row) => row.includes("keep")) && partialNext?.rows.every((row) => !row.includes("status=placed")),
+ "pi's ENTER after the PARTIAL delete DOES admit pi's kept draft (that segment carries pi's OWN animated working-status indicator - pi's word is piWorkingDefaultMessage's, read off pi's dist, riding pi's dock border - and pi's kept `keep` row, with pi-durable's `status=placed` ack row GONE from the paint), so pi's ctrl+k leaves a real draft behind rather than nothing",
  `enter=${JSON.stringify(partialNext?.rows ?? [])}`);
 const kbViewer = await openStore(KSTORE);
 const kbConversations = await listConversations(kbViewer);

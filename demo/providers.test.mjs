@@ -79,11 +79,19 @@ const vendorFound = await lookupModel(models, vendorRef);
 check("a deepinfra reference resolves offline with no key check", Boolean(vendorFound), vendorRef);
 // A model resolves because the registry knows it; whether it has credentials is a separate read that
 // this demo asks separately - that separation is what "offline, no key check" has to mean.
-// The provider we registered declaratively carries no credential, so auth reads false while the model
-// still resolves: that is the proof that "offline, no key check" did not quietly become "configured".
+// MEASURED 2026-11-23: the SUBJECT of "no configured auth" is no longer the vendor row, because this
+// machine's ambient pi credentials now carry it - pi's OWN auth-status read answers for `deepinfra`
+// (the earlier capture on an unauthenticated machine read false there). The provider THIS demo registers
+// declaratively (`metered-demo/demo/answerer`, baseUrl on a `.invalid` host, no credential anywhere in the
+// repo) is credential-free in BOTH states, so it is the subject now; the vendor read is REPORTED in the
+// evidence rather than assumed, which is what keeps the check discriminating instead of passing only while
+// the machine happens to be unauthenticated.
+const meteredFound = await lookupModel(models, "metered-demo/demo/answerer");
+const vendorAuth = vendorFound ? models.registry.hasConfiguredAuth(vendorFound.model) : null;
+const meteredAuth = meteredFound ? models.registry.hasConfiguredAuth(meteredFound.model) : null;
 check("a model with no configured auth still resolves (auth is a separate read)",
-	Boolean(vendorFound) && models.registry.hasConfiguredAuth(vendorFound.model) === false,
-	`resolves=${Boolean(vendorFound)} hasConfiguredAuth=${models.registry.hasConfiguredAuth(vendorFound.model)}`);
+	Boolean(meteredFound) && meteredAuth === false,
+	`meteredResolves=${Boolean(meteredFound)} meteredAuth=${meteredAuth} deepinfraAuth=${vendorAuth} deepinfraAuthStatus=${JSON.stringify(models.registry.getProviderAuthStatus(vendor.id)) ?? "-"}`);
 check("the auth status read answers with pi's own AuthStatus record",
 	typeof models.registry.getProviderAuthStatus(vendor.id) === "object",
 	`providerAuthStatus=${JSON.stringify(models.registry.getProviderAuthStatus(vendor.id))}`);

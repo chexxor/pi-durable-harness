@@ -49,7 +49,10 @@ import { piSettings } from "../src/settings.mjs";
 import { openStore, usage as readUsage } from "../src/readapi.mjs";
 import { createSyncState, snapshotSync, openWatch } from "../src/tui/sync.mjs";
 import { headerRow, transcriptRows } from "../src/tui/rows.mjs";
-import { entryText, installPiTheme, installPiThemeByName, piContextOf, piEditorDock, piFooterOf, piGitBranchOf, piHeaderOf, piLiveRows, piMarkdownTheme, piModelOf, piScreen, piSessionEntriesOf, piStatusRows, piTranscriptDocument } from "../src/tui/piscreen.mjs";
+import { entryText, installPiTheme, installPiThemeByName, piContextOf, piDockOf, piEditorDock, piFooterOf, piGitBranchOf, piHeaderOf, piLiveRows, piMarkdownTheme, piModelOf, piModelStatusMessage, piModelStatusWords, piPendingMessageRows, piPendingMessageWords, piScreen, piSessionEntriesOf, piStatusIndicatorSurface, piStatusRow, piStatusRows, piTranscriptDocument, piWorkingDefaultMessage } from "../src/tui/piscreen.mjs";
+import { handle, queuedInputs } from "../src/rpc.mjs";
+import { piThemedTextClass } from "../src/tui/piscreen.mjs";
+import { piScreenAckLine } from "../src/tui/pidockloop.mjs";
 import { Container, TuiAltScreen } from "@earendil-works/pi-tui";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 
@@ -240,7 +243,7 @@ const shortRows = splitPaintedRows(short.paintedRaw);
  writeFileSync(join(cwd, "notes.md"), notesText + "\n");
  // The marker text is NOT in the command, so a live frame can only show the tool's call line, never the
  // committed body: the body appears once pi-durable commits the result entry.
- scriptTurn(parts.faux, [{ tool: "bash", args: { command: "sleep 2; cat notes.md" } }, "the live answer row"]);
+ scriptTurn(parts.faux, [{ tool: "bash", args: { command: "sleep 6; cat notes.md" } }, "the live answer row"]);
  const liveSubmission = await conversation.submit({ type: "input", content: "read the notes while a tool runs", requestId: "piscreen-live-1" }, context);
  const liveSync = createSyncState(conversation.id);
  const liveWatch = await openWatch({ harness: parts.harness, storePath }, conversation.id, { state: liveSync, context });
@@ -279,6 +282,119 @@ const shortRows = splitPaintedRows(short.paintedRaw);
  record(liveStatusLabel && livePainted.includes(liveStatusLabel),
   "pi's status row for the live frame is the row pi-durable's LiveState produced, painted by pi-tui",
   `statusRow=${JSON.stringify(liveStatusLabel)} liveFields=${JSON.stringify({ run: !!liveSnap?.live?.run, tools: (liveSnap?.live?.tools ?? []).length })}`);
+ // 3c) pi's OWN words for its status ladder, its queued-message rows, its model-selection row, and
+ // what a window-open surface hides. Every word below is read off pi's pinned dist behind a THROW guard
+ // (piWorkingDefaultMessage, piPendingMessageWords, piModelStatusWords), so a renamed pi word fails the
+ // demo rather than silently printing a harness paraphrase.
+ const workingWord = piWorkingDefaultMessage();
+ const spinnerSink = [];
+ const spinnerUi = new TuiAltScreen(captureTerminal(WIDTH, 16, spinnerSink), false, undefined);
+ spinnerUi.start();
+ const spinnerBuilt = piTranscriptDocument({ entries: livePaintEntries, ui: spinnerUi, cwd, markdownTheme, pendingTools: livePending });
+ const spinnerDoc = spinnerBuilt.document;
+ for (const component of piLiveRows({ live: liveSnap?.live, pendingTools: livePending, ui: spinnerUi, cwd })) spinnerDoc.addChild(component);
+ const spinnerStatus = new Container();
+ for (const row of piStatusRows(liveSnap?.live, { statusLabel: false })) spinnerStatus.addChild(row);
+ const spinnerDock = piDockOf(spinnerUi);
+ const spinnerEditor = spinnerDock.editor;
+ const spinnerSurface = await piStatusIndicatorSurface({ ui: spinnerUi, editor: spinnerEditor });
+ const handedOver = spinnerSurface.showWorking(workingWord);
+ const spinnerScreen = piScreen({ document: spinnerDoc, editor: spinnerEditor, status: spinnerStatus, footer: footerFor({ entries: livePaintEntries, plane, conversationId: conversation.id, cwd, model: modelOfFooter }), scrollbar: "auto" });
+ spinnerUi.setLayoutRoot(spinnerScreen.root);
+ spinnerUi.invalidate();
+ spinnerUi.requestRender();
+ await new Promise((done) => setTimeout(done, 300));
+ const spinnerPainted = stripTerminalSequences(spinnerSink.join(""));
+ const spinnerRows = splitPaintedRows(spinnerSink.join(""));
+ const spinnerEmbedded = spinnerSurface.embedded();
+ spinnerSurface.stop();
+ const labelledRows = piStatusRows(liveSnap?.live, { statusLabel: true });
+ const unlabelledRows = piStatusRows(liveSnap?.live, { statusLabel: false });
+ const labelRowOnly = stripTerminalSequences((labelledRows[0]?.render(WIDTH) ?? [""])[0]).trim();
+ record(!!workingWord && spinnerEmbedded && handedOver === null && spinnerRows.some((row) => row.includes(workingWord)) && !spinnerRows.some((row) => /^running\b|^settling\b|^idle\b/.test(row)),
+  "while a run is in flight the pi-style screen paints pi's OWN animated indicator riding pi's OWN dock border, worded by pi's OWN defaultWorkingMessage read off pi's dist, and pi-durable's own `running`/`settling`/`idle` word row is NOT painted next to it",
+  `piWord=${JSON.stringify(workingWord)} embedded=${JSON.stringify(spinnerEmbedded)} returnedNull=${JSON.stringify(handedOver === null)} borderRows=${JSON.stringify(spinnerRows.filter((row) => row.includes(workingWord)).map((row) => row.slice(0, 60)))} rows=${spinnerRows.length} embeddedAfterStop=${JSON.stringify(spinnerSurface.embedded())}`);
+ record(labelRowOnly.startsWith("running") && unlabelledRows.length === labelledRows.length - 1 && workingWord !== "running",
+  "pi-durable's `running` word row exists but the pi-style screen passes statusLabel:false, so pi's spinner REPLACES it rather than stacking a second status word",
+  `label=${JSON.stringify(labelRowOnly)} rows=${JSON.stringify({ labelled: labelledRows.length, unlabelled: unlabelledRows.length })}`);
+
+ // pi's queued-message rows, painted from pi-durable's OWN InboxDoc while the tool run is still in
+ // flight (the run above sleeps 6s, so the queue read below happens mid-run): src/rpc.mjs' `steer` and
+ // `follow_up` verbs land in pi-durable's InboxDoc because the conversation is busy, and `queuedInputs`
+ // reads pi's queue back off that doc. The WORDS pi paints them with come from piPendingMessageWords(),
+ // which THROWS unless pi's dist still labels exactly a `Steering: `/`Follow-up: ` pair.
+ const steerBody = "steer the run that is still in flight";
+ const followBody = "follow up once that run settles";
+ const steerAdmission = await handle(parts, { type: "steer", message: steerBody, requestId: "piscreen-steer-1" }, null);
+ const followAdmission = await handle(parts, { type: "follow_up", message: followBody, requestId: "piscreen-follow-1" }, null);
+ const pendingWords = piPendingMessageWords();
+ const queuedNow = await queuedInputs(parts, conversation.id, context);
+ const queuedBox = piPendingMessageRows({ steeringQueue: queuedNow.steering, followUpQueue: queuedNow.followUp, words: pendingWords });
+ const queuedSink = [];
+ const queuedUi = new TuiAltScreen(captureTerminal(WIDTH, TALL, queuedSink), false, undefined);
+ queuedUi.start();
+ const queuedDoc = piTranscriptDocument({ entries: livePaintEntries, ui: queuedUi, cwd, markdownTheme, pendingTools: livePending }).document;
+ const queuedScreen = piScreen({ document: queuedDoc, editor: piEditorDock(queuedUi), status: new Container(), footer: footerFor({ entries: livePaintEntries, plane, conversationId: conversation.id, cwd, model: modelOfFooter }), pendingMessages: queuedBox.container, scrollbar: "auto" });
+ queuedUi.setLayoutRoot(queuedScreen.root);
+ queuedUi.invalidate();
+ queuedUi.requestRender();
+ await new Promise((done) => setTimeout(done, 300));
+ const queuedPainted = stripTerminalSequences(queuedSink.join(""));
+ record(steerAdmission?.success && followAdmission?.success && queuedNow.steering.length === 1 && queuedNow.followUp.length === 1 && queuedBox.rows.length === 2 && queuedPainted.includes(`${pendingWords.steering}: ${steerBody}`) && queuedPainted.includes(`${pendingWords.followUp}: ${followBody}`),
+  "pi paints ONE queued-message row per input pi-durable's InboxDoc holds, in pi's OWN Steering:/Follow-up: words read off pi's dist, so the user sees their queued line BEFORE the model replies",
+  `steering=${JSON.stringify(queuedNow.steering)} followUp=${JSON.stringify(queuedNow.followUp)} rows=${queuedBox.rows.length} words=${JSON.stringify(pendingWords)} painted=${JSON.stringify(queuedPainted.includes(`${pendingWords.steering}: ${steerBody}`))}`);
+ const clearedQueue = await handle(parts, { type: "clear_queue" }, null);
+ const queueAfterClear = await queuedInputs(parts, conversation.id, context);
+ record(clearedQueue?.success && (queueAfterClear?.items ?? []).length === 0 && (clearedQueue?.data?.withdrawn ?? []).length === 2,
+  "pi-durable's own clear_queue verb withdraws exactly those two queued inputs, and the queue read says empty afterwards",
+  `withdrawn=${JSON.stringify((clearedQueue?.data?.withdrawn ?? []).map((id) => String(id)))} itemsAfter=${(queueAfterClear?.items ?? []).length}`);
+
+ // pi's ONE status row for a model switch, through pi's OWN showStatus body (Spacer(1) + a dim ThemedText
+ // in pi's chat region, pi's last-two-children invalidate rule): pi's WORDS come from piModelStatusWords(),
+ // which THROWS unless pi's pinned dist spells exactly `Model: ${model.id}` and `Default model: ${provider}/${id}`
+ // inside a showStatus(...) call. Two switches in a row have to leave ONE row showing the LATER model.
+ const modelWords = piModelStatusWords();
+ const statusThemedText = await piThemedTextClass();
+ const statusBuilt = piTranscriptDocument({ entries: livePaintEntries, ui: tallUi, cwd, markdownTheme, pendingTools: {} });
+ const statusChat = statusBuilt.document;
+ const statusState = { lastStatusSpacer: null, lastStatusText: null, lastStatusMessage: null };
+ const chatBefore = statusChat.children.length;
+ const firstSwitch = piModelStatusMessage(modelWords, piModelOf(parts, { agent: await conversation.agent(context) }));
+ const secondSwitch = piModelStatusMessage(modelWords, { provider: "faux", id: "faux-switch-2" });
+ const drawFirst = piStatusRow({ chatContainer: statusChat, message: firstSwitch, state: statusState, themedText: statusThemedText });
+ const drawSecond = piStatusRow({ chatContainer: statusChat, message: secondSwitch, state: statusState, themedText: statusThemedText });
+ const rowSink = [];
+ const rowUi = new TuiAltScreen(captureTerminal(WIDTH, TALL, rowSink), false, undefined);
+ rowUi.start();
+ const rowScreen = piScreen({ document: statusChat, editor: piEditorDock(rowUi), status: new Container(), footer: footerFor({ entries: livePaintEntries, plane, conversationId: conversation.id, cwd, model: modelOfFooter }), scrollbar: "auto" });
+ rowUi.setLayoutRoot(rowScreen.root);
+ rowUi.invalidate();
+ rowUi.requestRender();
+ await new Promise((done) => setTimeout(done, 300));
+ const rowPainted = stripTerminalSequences(rowSink.join(""));
+ const rowPaintRows = splitPaintedRows(rowSink.join(""));
+ const modelRowWord = modelWords.model.split("$")[0].trim();
+ const paintedModelRows = rowPaintRows.filter((row) => row.startsWith(modelRowWord));
+ record(drawFirst.added === true && drawSecond.added === false && statusChat.children.length === chatBefore + 2 && statusState.lastStatusMessage === secondSwitch,
+  "pi's back-to-back status rule keeps ONE status row: the SECOND model switch UPDATES pi's ThemedText (state.lastStatusMessage then invalidate()) instead of appending a second row",
+  `added=${JSON.stringify([drawFirst.added, drawSecond.added])} childrenDelta=${statusChat.children.length - chatBefore} carried=${JSON.stringify(statusState.lastStatusMessage)}`);
+ record(paintedModelRows.length === 1 && paintedModelRows[0].includes("faux-switch-2") && !paintedModelRows[0].includes("faux-1"),
+  "the PAINTED frame carries EXACTLY ONE pi model-status row, and it names the LATER switch, in pi's own `Model:` word and pi's dim colour only",
+  `rows=${JSON.stringify(paintedModelRows)} word=${JSON.stringify(modelRowWord)}`);
+ const ackEchoes = ["set_model: provider=faux id=faux-1", "submitted: requestId=r1 submissionId=1 status=placed", "new_session: conversationId=7", "cancelled: escape", "expanded pi's template (/review) into the submitted input"];
+ const keptEchoes = ["refused: /cycle_model - pi cycles among models scoped to a session", "get_state: sessionId=7 model={}"];
+ const hidden = ackEchoes.filter((line) => piScreenAckLine(line));
+ const kept = keptEchoes.filter((line) => !piScreenAckLine(line));
+ record(hidden.length === ackEchoes.length && kept.length === keptEchoes.length && !rowPaintRows.some((row) => /^set_model: /.test(row)) && !rowPaintRows.some((row) => /^submitted: /.test(row)),
+  "while pi's window is open pi-durable's OWN acknowledgement and state-verb echoes stay OFF the painted screen (piScreenAckLine hides the whole echo triple, pi-durable's `set_model:`/`new_session:`/`cancelled:` echoes and pi's expansion hint), while a refusal BY NAME and a verb ANSWER keep their lines",
+  `hidden=${JSON.stringify(hidden)} kept=${JSON.stringify(kept)} paintedEchoRows=${rowPaintRows.filter((row) => /^set_model: |^submitted: /.test(row)).length}`);
+ const identityInventions = ["Kiro", "Kimi", "Kilocode", "Claude", "Qwen", "Tongyi", "Anthropic", "Gemini"];
+ const harnessText = [entries.map((entry) => entryText(entry)).join("\n"), tallPainted, spinnerPainted, queuedPainted, rowPainted].join("\n");
+ const identityHits = identityInventions.filter((word) => harnessText.includes(word));
+ const runAgent = await conversation.agent(context);
+ record(identityHits.length === 0 && runAgent?.model?.provider === "faux" && runAgent?.model?.modelId === "faux-1",
+  "no invented identity prose reaches this harness's transcript or painted screen: the agent record names the model the request will ask for, and the WRONG SELF-REPORT measured at the strata checkpoint is UPSTREAM (see src/packages/matrix.mjs's row for the echo-capture and replay evidence, not this demo)",
+  `agent=${runAgent?.model?.provider}/${runAgent?.model?.modelId} identityHits=${JSON.stringify(identityHits)} textBytes=${harnessText.length}`);
  await liveWatch.stop();
  await liveSubmission.wait(context);
 
@@ -419,6 +535,29 @@ record(quietCommitted.input === quietTotals.input && quietCommitted.output === q
  record(headerText.includes("enter to send the draft") && headerText.includes("shift+enter"),
   "the header's key hints come from pi-tui's own keybinding names through pi's keyHint",
   `hints=${JSON.stringify(headerText.split("\n").filter((line) => line.includes("to ")).slice(0, 3))}`);
+
+ // 6) pi's `/new` keeps the model THIS run is on, measured through the SHIPPED rpc verbs (src/rpc.mjs' ONE
+ // handler), on a run that armed NO faux plane so a switch between two of pi's machine models is allowed.
+ // Nothing is submitted here, so no endpoint is reached: the check is about the AGENT RECORD surviving a
+ // fresh conversation, which is what decides the provider/modelId the NEXT prompt's request will name.
+ const switchStore = join(root, "switch.sqlite");
+ const switchParts = await openHarness({ cwd, storePath: switchStore, settings: plane.settings, models: plane.models, faux: null, agent: plane.agent, extraExtensions: plane.durableExtensions });
+ const agentBefore = await switchParts.conversation.agent(context);
+ const listed = (await handle(switchParts, { type: "get_available_models" }, null))?.data?.models ?? [];
+ const beforeRef = `${agentBefore?.model?.provider}/${agentBefore?.model?.modelId}`;
+ const target = listed.find((model) => `${model.provider}/${model.id}` !== beforeRef) ?? null;
+ const setAnswer = await handle(switchParts, { type: "set_model", provider: target?.provider, modelId: target?.id }, null);
+ const afterSwitch = await switchParts.conversation.agent(context);
+ const newAnswer = await handle(switchParts, { type: "new_session" }, null);
+ const carriedAgent = await switchParts.conversation.agent(context);
+ const freshEntries = await transcript(switchParts.conversation, context, 20);
+ record(listed.length > 1 && !!target && setAnswer?.success && afterSwitch?.model?.modelId === target.id && newAnswer?.success && newAnswer?.data?.conversationId === switchParts.conversation.id,
+  "pi's `/model <ref>` runs on pi-durable's set_model verb and leaves the conversation's own agent record naming the SWITCHED model (not the one the run opened with)",
+  `before=${JSON.stringify(beforeRef)} switchedTo=${JSON.stringify(`${target.provider}/${target.id}`)} after=${JSON.stringify(`${afterSwitch?.model?.provider}/${afterSwitch?.model?.modelId}`)} conversationId=${newAnswer?.data?.conversationId}`);
+ record(carriedAgent?.model?.provider === target.provider && carriedAgent?.model?.modelId === target.id && freshEntries.length === 0,
+  "after pi's `/new` the FRESH conversation's agent() still names that same switched model, while its transcript is empty - so the next prompt routes to the model the run is on, exactly as measured on the real pi screen (.tmp/newsess, .tmp/newsess2)",
+  `carried=${JSON.stringify(`${carriedAgent?.model?.provider}/${carriedAgent?.model?.modelId}`)} entries=${freshEntries.length} newConversationId=${switchParts.conversation.id}`);
+ await switchParts.harness.close(context);
 
  await parts.harness.close(context);
  await quiet.harness.close(quiet.context);

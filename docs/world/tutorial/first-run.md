@@ -4,7 +4,7 @@ Kind: tutorial. This page teaches one whole thing end to end: a first run on a m
 seen this repo. It states the numbers this page was written at, and every count below carries the command
 that reproduces it.
 
-Measured at tree `0687bc1e8f4f585c2e50d42b18526b51015462c1`, the tree this docs commit was made from, with
+Measured at tree `23c249ea0de0e39c9d5ccb7bbd18e950cab48af7`, the tree this docs commit was made from, with
 pin `v1.5.1` (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`, from `pi-main.pin.json`). Re-measure before
 quoting any number below again.
 
@@ -60,13 +60,15 @@ node scripts/suite.mjs
 The last line of a green run reads:
 
 ```text
-SUITE pass=24 fail=0 demos+audits=24 (tree=0687bc1e8f4f585c2e50d42b18526b51015462c1)
+SUITE pass=26 fail=0 demos+audits=26 (tree=23c249ea0de0e39c9d5ccb7bbd18e950cab48af7)
 ```
 
 `node scripts/suite.mjs` runs every `demo/*.test.mjs` plus the audits its own list names: read that list
 before you read the number, because a green run means those checks and not every check this repo has. At
-this commit the list holds four audits and `scripts/audit-doc-claims.mjs` is one of them, so the claim
-pages elsewhere in these docs are re-checked by the same run that proves the demos.
+this commit the list holds six audits - `audit-orchestration.mjs`, `audit-provenance.mjs`, `audit-pi-docs.mjs`,
+`audit-doc-claims.mjs`, `audit-claim-drift.mjs`, `audit-invariants.mjs` - and `scripts/audit-doc-claims.mjs`
+is one of them, so the claim pages elsewhere in these docs are re-checked by the same run that proves the
+demos.
 
 ## Run one turn that cannot touch a model
 
@@ -81,7 +83,7 @@ node cli.mjs --store .tmp/first-run/a.sqlite --cwd .tmp/first-run --faux "hello 
 That run exits 0 and prints three lines:
 
 ```text
-plane: packages=4 (@mjakl/pi-kagi-api,awesome-pi-themes,pi-deepinfra,pi-goal-x) extensions=4 loaded=4 bridged=4 commands=19 shortcuts=0 templates=0 skills=0 themes=73 contextFiles=0 theme=starry-night settings=0 unmappedSettings=0 skipped=none
+plane: packages=5 (@mjakl/pi-kagi-api,@woksin/pi-context-budget,awesome-pi-themes,pi-deepinfra,pi-goal-x) extensions=5 loaded=5 bridged=5 commands=19 shortcuts=0 templates=0 skills=0 themes=73 contextFiles=0 theme=starry-night settings=0 unmappedSettings=0 skipped=none
 warning [model]: pi's settings name strata-server/qwen3.8-flash-next-iq3_xxs, but this run did not ask for a real model (realModel): pi-ai's faux plane answers it, and the settings model is NOT substituted silently
 hello from the first run
 ```
@@ -100,10 +102,10 @@ node cli.mjs --store .tmp/first-run/b.sqlite --cwd .tmp/first-run --mode json --
 stdout is NDJSON in pi's own shape. The first records of that run:
 
 ```text
-{"type":"session","version":3,"id":"1","timestamp":"2026-11-20T01:39:42.921Z","cwd":".tmp/first-run","store":".tmp/first-run/b.sqlite"}
+{"type":"session","version":3,"id":"1","timestamp":"2026-11-23T14:59:27.531Z","cwd":".tmp/first-run","store":".tmp/first-run/b.sqlite"}
 {"type":"agent_start"}
-{"type":"message_start","message":{"role":"user","content":"hello","timestamp":1795138782897}}
-{"type":"message_end","message":{"role":"user","content":"hello","timestamp":1795138782897}}
+{"type":"message_start","message":{"role":"user","content":"hello","timestamp":1795445967502}}
+{"type":"message_end","message":{"role":"user","content":"hello","timestamp":1795445967502}}
 {"type":"turn_start"}
 ```
 
@@ -143,7 +145,7 @@ printf '{"type":"status"}\n' | node cli.mjs --mode rpc --store .tmp/first-run/a.
 
    ```text
    {"type":"ready","conversationId":1,"commands":["prompt","steer","follow_up","abort","clear_queue","new_session","get_state","get_messages","set_model","get_available_models","set_thinking_level","get_available_thinking_levels","compact","set_auto_compaction","bash","get_session_stats","switch_session","fork","clone","get_fork_messages","get_entries","get_tree","get_last_assistant_text","get_commands","status","config","read","watch"]}
-   {"type":"response","command":"status","success":true,"data":{"pid":2894861,"conversationId":1,"newestEntry":11,"usage":{"models":{"faux/faux-1":{"input":0,"output":6,"cacheRead":0,"cacheWrite":2790,"totalTokens":2796,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}}},"tools":{}}}}
+   {"type":"response","command":"status","success":true,"data":{"pid":3254607,"conversationId":1,"newestEntry":11,"usage":{"models":{"faux/faux-1":{"input":0,"output":6,"cacheRead":0,"cacheWrite":3303,"totalTokens":3309,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}}},"tools":{}}}}
    ```
 
    The `pid` in that record is that run's own process, so it changes on every run; `newestEntry` names the

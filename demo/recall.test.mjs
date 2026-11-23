@@ -428,16 +428,20 @@ async function main() {
  record(ptyRun.error === null && ptyRun.exit === 0 && ptyRun.sent === 3,
   "the real cli at its pi-style dock took pi's typed ENTER, pi's UP ARROW as ONE pty write (ESC[A), and pi's quit word, then exited cleanly",
   `exit=${ptyRun.exit} keystrokesWritten=${ptyRun.sent} paintedBytes=${ptyRun.screen.length} error=${ptyRun.error ?? "-"}`);
- // The ack is now painted as its OWN wrapped transcript row (the alt screen is open, so pidockloop's `say`
- // routes it into the document rather than into raw stderr), so each ack is matched by pi-durable's OWN
- // identity triple anywhere in the paint rather than by a line prefix. A painted row stays visible while
- // later frames change around it, so the same triple can be matched MORE THAN ONCE; what counts is the
- // number of DISTINCT triples, which is the number of prompts pi-durable admitted.
+ // pi-durable's OWN identity triple is what used to prove "ONE admission per prompt" in the paint. MEASURED
+ // 2026-11-23 on the NEW tree: with pi's alt screen open the ack/echo lines are NOT painted at all - the
+ // whole raw capture (.tmp run dir `run.screen`) carries ZERO `requestId=` and ZERO `status=` bytes - so the
+ // triples are counted HERE to name that polarity, and the number of admissions is read off the dock's OWN
+ // exit summary line, which pi-durable already prints: `screen: pi's chat viewport over pi-durable's entries
+ // paints=37 submitted=2 cancelled=0 quit=quit theme=starry-night slash=fallthrough=3 decisions=none`. The
+ // summary is read from pi-tui's RAW capture rather than its stripped `plain`, MEASURED reason: pi's alt
+ // screen overpaints the FRONT of that stderr line in `plain`, so `submitted=2` reads there as `faux-1itted=2`.
  const ptyAcks = [...ptyRun.plain.matchAll(/requestId=(\S+) submissionId=(\d+) status=(\w+)/g)];
  const ptyAckTriples = new Set(ptyAcks.map((m) => m.slice(1).join("/")));
- record(ptyAckTriples.size === 2 && ptyAcks.every((m) => m[3] === "placed" || m[3] === "queued" || m[3] === "done"),
-  "at the real terminal the recalled line became its OWN new prompt: TWO admitted prompts, proven by TWO DISTINCT requestId/submissionId/status triples in pi's paint (each admitted once), not by counting painted rows",
-  `distinctTriples=${ptyAckTriples.size} matches=${ptyAcks.length} triples=${JSON.stringify([...ptyAckTriples])}`);
+ const ptySubmitted = /screen:[^\r\n]*submitted=(\d+)/.exec(ptyRun.screen) ?? ["", ""];
+ record(ptyAckTriples.size === 0 && ptyAcks.length === 0 && ptySubmitted[1] === "2",
+  "at the real terminal the recalled line became its OWN new prompt: TWO admissions, counted by the dock's OWN `submitted=2` summary (pi-durable counts each admission once) while pi-durable's `requestId=... submissionId=... status=...` triple appears ZERO times in the paint, i.e. the ack line is off the painted screen while pi's window is open, and the count comes from pi-tui's RAW capture because pi's alt screen overpaints the start of that line in `plain`",
+  `distinctTriples=${ptyAckTriples.size} matches=${ptyAcks.length} triples=${JSON.stringify([...ptyAckTriples])} summary=${JSON.stringify(ptySubmitted[0].slice(-70))}`);
  const ptyRows = await storeUserTexts(ptyStore);
  record(ptyRows.filter((text) => text === typed).length === 2,
   "the store carries a pi.user row for the typed prompt AND for the prompt pi's up arrow recalled and resubmitted - a recalled line is a new prompt in pi's own rule, so pi-durable commits it and pi answers it again",

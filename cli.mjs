@@ -400,7 +400,18 @@ async function main() {
   // The pi screen has NO reader here on purpose: pi-tui's `ProcessTerminal.start()` owns stdin and
   // `tui.js handleTerminalInput` hands every keystroke to the focused component, so a second stdin
   // listener would split the terminal's stream into two half-fed buffers.
-  const reader = tui && !piScreen ? (interactive ? keystrokeReader() : stdinReader()) : mode === "rpc" ? stdinReader() : null;
+  // pi's positional prompt words are the run's FIRST finished draft on every surface: dist/cli/args.js
+  // puts args.slice(i + 1) into `messages` and interactive mode feeds that first draft to the agent. The
+  // row surface reads its input from the reader below, so the draft enters the same reader rather than
+  // being left on the print path - measured 2026-11-23, a `--row-view -- 'hello viewer'` run committed
+  // NOTHING (its conversation 1 had 0 entries and printed no answer row) while the same words piped as a
+  // line printed `submitted: requestId=... status=placed`. Going through the reader keeps the draft under
+  // the surface's own rules: pi's slash dispatch, pi's template/skill expansion, and the ONE writerSubmit.
+  const rowReader = tui && !piScreen ? (interactive ? keystrokeReader() : stdinReader()) : null;
+  const seedDraft = (tui && !piScreen) ? (parts.intent.prompt || null) : null;
+  const reader = (tui && !piScreen)
+    ? (seedDraft ? draftThenReader(seedDraft, interactive, rowReader) : rowReader)
+    : mode === "rpc" ? stdinReader() : null;
   const onSignal = (signal) => {
     if (signalled) return;
     signalled = signal;
@@ -573,6 +584,25 @@ function stdinReader() {
     // Ending the session is how a shutdown signal or a TUI quit leaves this process: the caller's loop
     // returns through its ordinary path, so the lock is released and the Harness closed.
     stop: () => { state.ended = true; notify(); },
+  };
+}
+
+/** pi's positional prompt words in front of a row-surface reader: ONE finished draft, then the pipe or
+ * the terminal. The terminator belongs to the surface - a scripted session sends whole lines (the loop
+ * below adds LF) and a real terminal sends ENTER, which pi-tui delivers as `\\r` (src/tui/driver.mjs'
+ * enter key) - so the keystroke path spells ENTER and the line path spells nothing. No submit, no socket:
+ * this only orders the stream the ONE admission path already reads.
+ */
+function draftThenReader(draft, keystrokes, base) {
+  let pending = keystrokes ? `${draft}\r` : draft;
+  return {
+    next: async () => {
+      if (pending != null) { const value = pending; pending = null; return { done: false, value }; }
+      return base.next();
+    },
+    // A shutdown signal ends the session the same way the plain reader does, so the ordinary cleanup
+    // (close the Harness, release the claim) still runs with a draft still queued.
+    stop: () => base?.stop?.(),
   };
 }
 

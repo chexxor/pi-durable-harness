@@ -16,7 +16,10 @@
 // under test never sees python: it is spawned as a normal child process whose stdin/stdout/stderr
 // are the pty's slave side, put into raw mode, exactly as a shell terminal does. Everything asserted
 // below is about what the harness did inside that terminal; the allocator is named in the check
-// details so a reader can tell allocation from behaviour.
+// details so a reader can tell allocation from behaviour. The allocator waits for the CHILD's own
+// readiness signal (cli.mjs' 'plane:' inventory line, printed after it composed pi's plane and
+// before it draws) rather than typing at a fixed time: measured, typing at a fixed 1.5s landed
+// while the run was still composing its plane on ~1/3 of pinned runs.
 //
 // pi's FOOTER words are checked here too, and they need committed entries to be about: pi prints one
 // word per NON-ZERO committed total, so each window run's store is first seeded with one SETTLED turn
@@ -46,7 +49,7 @@ argv = json.loads(sys.argv[1]); feeds = [bytes.fromhex(x) for x in sys.argv[2].s
 master, slave = pty.openpty()
 proc = subprocess.Popen(argv, stdin=slave, stdout=slave, stderr=slave, preexec_fn=lambda: tty.setraw(slave))
 os.close(slave)
-out = b""; sent = 0; t0 = time.time()
+out = b""; sent = 0; t0 = time.time(); firstPaint = None; readyAt = None; feedAt = []
 # Feed the keystrokes, reading whatever the child paints, and stop as soon as the child leaves.
 while time.time() - t0 < 20:
   try:
@@ -54,14 +57,27 @@ while time.time() - t0 < 20:
       chunk = os.read(master, 65536)
       if not chunk: break
       out += chunk
+      if firstPaint is None: firstPaint = time.time() - t0
   except OSError: break
-  # pi-tui's start() negotiates the keyboard protocol and raw mode before any keystroke is taken;
-  # a human's first keystroke always arrives after that, so the feeds wait for the first paint.
+  # WHEN a keystroke is allowed: cli.mjs prints its OWN 'plane:' inventory line once per run, AFTER
+  # it composed pi's plane (pi's packages, settings, theme) and BEFORE it draws its first frame, so
+  # that line is the first moment this run can take a keystroke. Feeds wait for it, plus a settle
+  # after it. Measured: the time-only schedule (first feed at a fixed 1.5s) landed the first keystroke
+  # while the run was still composing its plane on ~1/3 of pinned runs, and the run's OWN trailer said
+  # submitted=0 (the keystroke never reached an admitted input). firstPaint is NOT a readiness signal:
+  # measured firstPaint=0.08-0.15s while 'plane:' appears at 1.03-1.56s. Gating on the startup marker
+  # string 'pi-durable session' measured readyAt=null in 2/2 runs (pi's theme colours split the bytes),
+  # so it is not a signal either. If the line never appears (a child that prints no inventory), fall
+  # back to the time schedule after 6s so the run still gets typed and the demo still reports.
   # A HUMAN types a line, reads the answer, then types the next one, so the feeds are spaced apart
-  # rather than arriving back to back: the window paints pi-durable's own acknowledgement row BETWEEN
-  # keystrokes, and back-to-back feeds land both drafts in ONE drain, which leaves nothing to repaint.
-  if sent < len(feeds) and time.time() - t0 > 1.5 + 2.5 * sent:
-    os.write(master, feeds[sent]); sent += 1
+  # rather than arriving back to back: pi repaints its window BETWEEN keystrokes (pi-durable's
+  # acknowledgement for the first draft is kept in the run's notes log, not painted - see
+  # src/tui/pidockloop.mjs' piScreenAckLine rule), and back-to-back feeds land both drafts in ONE
+  # drain, which leaves nothing to repaint.
+  if readyAt is None and b"plane:" in out: readyAt = time.time() - t0
+  due = (readyAt + 0.4 + 2.5 * sent) if readyAt is not None else (1.5 + 2.5 * sent)
+  if sent < len(feeds) and (readyAt is not None or time.time() - t0 > 6) and time.time() - t0 > due:
+    os.write(master, feeds[sent]); feedAt.append(time.time() - t0); sent += 1
   if proc.poll() is not None: break
 # Still alive after the feeds: send the ordinary interrupt, which the child handles by running its
 # normal cleanup (release the claim, close the Harness) - never a kill-9 that skips cleanup.
@@ -84,11 +100,18 @@ while time.time() - t0 < 3:
       if not chunk: break
       out += chunk
   except OSError: break
-sys.stdout.write(json.dumps({"exit": proc.wait(timeout=5), "stream": out.decode("utf-8", "replace")}))
+sys.stdout.write(json.dumps({"exit": proc.wait(timeout=5), "stream": out.decode("utf-8", "replace"), "firstPaint": firstPaint, "readyAt": readyAt, "feedAt": feedAt}))
 `.trim();
 
 async function awaitExit(child) {
  return await new Promise((done) => child.once("exit", done));
+}
+
+// What the ALLOCATOR did for one terminal run, so a check detail can name the scheduling it measured:
+// firstPaint = when the child first painted; readyAt = when the child printed its own 'plane:' line
+// (the readiness gate above); feedAt = when each keystroke was written. null means it never happened.
+function alloc(t) {
+ return `alloc: firstPaint=${t.firstPaint ?? "never"} readyAt=${t.readyAt ?? "never"} feedAt=${JSON.stringify(t.feedAt ?? [])}`;
 }
 
 async function runNode(argv, { stdin = null } = {}) {
@@ -113,7 +136,7 @@ async function inTerminal(argv, feeds) {
  if (child.exitCode !== 0) return { exit: null, stream: "", error: `pty helper exited ${child.exitCode}: ${err.slice(0, 200)}` };
  try {
   const parsed = JSON.parse(out);
-  return { exit: parsed.exit, stream: parsed.stream, error: null };
+  return { exit: parsed.exit, stream: parsed.stream, error: null, firstPaint: parsed.firstPaint, readyAt: parsed.readyAt, feedAt: parsed.feedAt };
  } catch (err2) {
   return { exit: null, stream: "", error: `pty helper answered unparseably: ${String(err2?.message ?? err2)}` };
  }
@@ -151,7 +174,7 @@ async function main() {
   [Buffer.from(`${typed}\r`).toString("hex"), Buffer.from("quit\r").toString("hex")]);
  record(term.error === null && term.exit === 0,
   "a terminal run of this harness starts, takes typed input, and settles cleanly under an allocated pty",
-  `exit=${term.exit} error=${term.error ?? "-"} streamBytes=${term.stream.length}`);
+  `exit=${term.exit} error=${term.error ?? "-"} streamBytes=${term.stream.length} ${alloc(term)}`);
  record(term.stream.includes("plane:"),
   "the terminal run prints its own plane inventory before drawing, naming pi's packages and pi's theme",
   `plane=${(term.stream.match(/plane: [^\r\n]*/) ?? [""])[0].slice(0, 180)}`);
@@ -167,14 +190,17 @@ async function main() {
  record(/theme=(?!pi's builtin)/.test(term.stream),
   "the terminal run paints with pi's discovered theme (its own report names the palette it used)",
   `theme=${(term.stream.match(/theme=[^\r\n]*/) ?? [""])[0].slice(0, 120)}`);
-// The window is OPEN here, so pi-durable's acknowledgement is PAINTED as its own wrapped row in pi's
-// transcript region (src/tui/pidockloop.mjs' `say` routes it there while a window is open) rather than
-// written raw to stderr; pi pads a row to the terminal's width, so the wording and pi-durable's identity
-// triple stay contiguous inside pi's OWN stripped paint, ONE match per submission.
+// The window is OPEN here, so pi-durable's acknowledgement triple is NOT painted: src/tui/pidockloop.mjs'
+// `say` keeps it in the run's notes log but hands pi's transcript rows only the lines piScreenAckLine
+// does not match, so pi's bookkeeping lines stay off pi's screen while the window is open (src/packages/
+// matrix.mjs's row; a surface with NO window open keeps the triple raw on stderr byte-for-byte, measured
+// in demo/renderparity.test.mjs). What a terminal user still has to SEE is the line they typed, drawn
+// as its own row in pi's transcript region, plus the commit itself, asserted below on the reopened store.
 const termAcks = [...stripTerminalSequences(term.stream).matchAll(/submitted: requestId=(\S+) submissionId=(\d+) status=(\w+)/g)];
-record(termAcks.length === 1 && termAcks[0]?.[3] === "placed",
-  "the terminal's typed line reached the session this process owns: the window painted pi-durable's OWN acknowledgement row, wording and identity triple intact, with pi's dock left whole",
-  `ackRows=${JSON.stringify(termAcks.map((m) => m[0]))}`);
+const termTypedRows = paintedRowsOf(term.stream).filter((row) => row.includes(typed));
+record(termAcks.length === 0 && termTypedRows.length >= 1,
+  "while pi's window is open pi-durable's acknowledgement triple stays OFF the painted screen, and the terminal's typed line still reaches the session this process owns - pi draws it as its own row in pi's transcript region, and the commit itself is asserted on the reopened store below",
+  `ackRows=${JSON.stringify(termAcks.map((m) => m[0]))} typedRows=${JSON.stringify(termTypedRows.map((row) => row.trim().slice(0, 60)).slice(0, 3))} ${alloc(term)}`);
  record(!term.stream.includes("print mode needs a prompt"),
   "a terminal run with no prompt asked for the INTERACTIVE window, not print mode (chooseSurface's TTY rule)",
   `streamBytes=${term.stream.length}`);
@@ -219,9 +245,10 @@ record(termAcks.length === 1 && termAcks[0]?.[3] === "placed",
   const npmTerm = await inTerminal(["npm", "run", "cli", "--", "--store", store, "--cwd", ROOT, "--faux", "the npm answer"],
    [Buffer.from(`${typed} again\r`).toString("hex"), Buffer.from("quit\r").toString("hex")]);
   const npmAcks = [...stripTerminalSequences(npmTerm.stream).matchAll(/submitted: requestId=(\S+) submissionId=(\d+) status=(\w+)/g)];
-  record(npmTerm.error === null && npmTerm.exit === 0 && npmTerm.stream.includes("plane:") && npmAcks.length === 1 && npmAcks[0]?.[3] === "placed",
-   "`npm run cli` (npm's pass-through form for the flags) opens the same interactive window in a terminal, and that window painted the acknowledgement row",
-   `exit=${npmTerm.exit} plane=${npmTerm.stream.includes("plane:")} ackRows=${JSON.stringify(npmAcks.map((m) => m[0]))}`);
+  const npmTypedRows = paintedRowsOf(npmTerm.stream).filter((row) => row.includes(`${typed} again`));
+  record(npmTerm.error === null && npmTerm.exit === 0 && npmTerm.stream.includes("plane:") && npmAcks.length === 0 && npmTypedRows.length >= 1,
+   "`npm run cli` (npm's pass-through form for the flags) opens the same interactive window in a terminal, and that window hides pi-durable's acknowledgement triple while still drawing the line typed into it",
+   `exit=${npmTerm.exit} plane=${npmTerm.stream.includes("plane:")} ackRows=${JSON.stringify(npmAcks.map((m) => m[0]))} typedRows=${JSON.stringify(npmTypedRows.map((row) => row.trim().slice(0, 60)).slice(0, 3))} ${alloc(npmTerm)}`);
   const npmReopen = await runNode(["--store", store, "--cwd", dir, "-c", "--mode", "json"]);
   const npmEnds = npmReopen.out.split("\n").flatMap((line) => {
    try { return [JSON.parse(line)]; } catch { return []; }
@@ -250,7 +277,7 @@ record(termAcks.length === 1 && termAcks[0]?.[3] === "placed",
   [Buffer.from(`${typed} as a row\r`).toString("hex"), Buffer.from("quit\r").toString("hex")]);
  record(rowTerm.error === null && rowTerm.exit === 0 && rowTerm.stream.includes("durable transcript") && rowTerm.stream.includes("watch frames"),
   "`--row-view` in a terminal keeps the harness's flat row surface (its header words and its footer words)",
-  `exit=${rowTerm.exit} header=${rowTerm.stream.includes("durable transcript")} footer=${rowTerm.stream.includes("watch frames")}`);
+  `exit=${rowTerm.exit} header=${rowTerm.stream.includes("durable transcript")} footer=${rowTerm.stream.includes("watch frames")} ${alloc(rowTerm)}`);
  record(!rowTerm.stream.includes("screen: pi's chat viewport"),
   "the row surface prints no pi-window summary, so the flag selects a surface rather than decorating one",
   `window=${rowTerm.stream.includes("screen: pi's chat viewport")}`);

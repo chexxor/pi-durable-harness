@@ -3,7 +3,7 @@ Claim: no CLI verb reads a store back, so reading a session needs the RPC protoc
 Kind: claim. Area: features. This page records one measured finding, and
 `scripts/audit-doc-claims.mjs` re-runs its command on every suite run.
 
-Measured at tree `e01ddbc09448ce2c10b5a69e05bda587b6ed8fed`, pin `v1.5.1`
+Measured at tree `23c249ea0de0e39c9d5ccb7bbd18e950cab48af7`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`).
 Any file count quoted below is the landing index's, so re-run the command rather than
 remembering it.
@@ -47,7 +47,7 @@ state: open
 claim: No CLI verb lists a store's conversations or entries; the read path exists as an API and as RPC records.
 command: node cli.mjs --help | grep -c -- '--list-conversations'; printf '{"type":"status"}\n' | node cli.mjs --mode rpc --store .tmp/claims/rpc1.sqlite --cwd .tmp/claims --faux x | tail -1
 exit: 0
-tree: e01ddbc09448ce2c10b5a69e05bda587b6ed8fed
+tree: 23c249ea0de0e39c9d5ccb7bbd18e950cab48af7
 pin: dd30101cfc5b0609411dd80b6f93adbc14db14cf
 output:
   0

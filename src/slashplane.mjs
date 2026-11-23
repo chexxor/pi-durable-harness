@@ -286,7 +286,9 @@ const PI_SLASH_SELECTOR_REFUSALS = [
  *     text enters the agent", and dist/core/agent-session.js does the same two calls: `_expandSkillCommand`
  *     then `expandPromptTemplate`); `expansion` names which of pi's kinds that was (`template`, `skill`,
  *     `passthrough`), and what pi does for a name it does not list is still the draft itself;
- *   - `ran` - the verbs above were answered by `handle()`, and any input `handle()` queued (pi's bash verb
+ *   - `ran` - the verbs above were answered by `handle()` (`responses` carries pi-durable's OWN answer
+ *     records beside the printed `lines`, so a caller can tell a verb that SUCCEEDED from one that refused
+ *     without re-parsing the line), and any input `handle()` queued (pi's bash verb
  *     queues its output as a follow-up input) is pushed onto `parts.settlements`, the same list the
  *     caller's `settleInvocation` waits on;
  *   - `refused` - pi's own words for that command, plus the reason this harness has no plane for it;
@@ -439,8 +441,13 @@ export async function dispatchLine(text, parts, { context = parts.context, repor
 
  const calls = typeof verbs.verbs === "function" ? verbs.verbs(parsed.args) : verbs.verbs;
  const lines = [];
+ // pi-durable's OWN answer records, handed to the caller beside the printed lines: a caller that wants to
+ // know which VERB actually SUCCEEDED (src/tui/pidockloop.mjs paints pi's model-selection status row only
+ // after `set_model` answers success) reads these records rather than re-parsing pi-durable's own line.
+ const responses = [];
  for (const call of calls) {
   const response = await handle(parts, call, null);
+  responses.push(response);
   settle(response);
   if (verbs.text && typeof response?.data?.[verbs.text] === "string") {
    lines.push(`${name}: ${JSON.stringify(response.data[verbs.text])}`);
@@ -451,7 +458,7 @@ export async function dispatchLine(text, parts, { context = parts.context, repor
    lines.push(`get_tree branch: ${branch.map((row) => `${row.id} ${row.kind}`).join(" ")}`);
   }
  }
- return { handled: "ran", name, kind: "command", lines, settlements: [] };
+ return { handled: "ran", name, kind: "command", lines, responses, settlements: [] };
 }
 
 /** The command menu this harness answers: pi's own builtin list at this pin, each row labelled with

@@ -3,9 +3,9 @@
 Kind: reference. This page states one surface and nothing else: the flags `cli.mjs` answers, and the pi
 flags it refuses by name.
 
-Measured at tree `0687bc1e8f4f585c2e50d42b18526b51015462c1`, pin `v1.5.1`
-(sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`). The listings below are copied from runs on that tree, and
-the first command regenerates them on any tree.
+Measured at tree `23c249ea0de0e39c9d5ccb7bbd18e950cab48af7`, pin `v1.5.1`
+(sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`). Every listing below is copied from a run on that tree,
+and the first command regenerates the block under it on any tree.
 
 ## The surface as it prints
 
@@ -53,9 +53,19 @@ The flag table it prints, verbatim:
   --hold <ms>             stay open after a print turn (so others can attach)
   --width <cols>          TUI width (default: the terminal's)
   --height <rows>         TUI height (default: the terminal's)
+
+A plain run IN A TERMINAL (no prompt, no --mode) opens the interactive TUI over this directory's store;
+this process owns that store, so a typed line goes to Conversation.submit on the store's ONE mutation
+line. ESC or Ctrl+C quits; typing q or quit on a line of its own does the same. Piped in (no TTY) a run
+needs a prompt - an interactive window in a pipe would sit open forever.
   -v, --version           the pinned release this harness resolves, and exit
   --help                  this text
 ```
+
+At this tree that printed text names two more things than the flag rows do: a plain run IN A TERMINAL
+opens the interactive TUI over this directory's store, and a piped run must carry a prompt because a
+window in a pipe would sit open forever. The run's `--tui`/`--row-view` rows keep the flat row surface
+reachable by name above that default.
 
 ## The verbs only this harness spells
 

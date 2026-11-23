@@ -39,10 +39,11 @@ import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { transcript } from "../core.mjs";
+import { queuedInputs } from "../rpc.mjs";
 import { createSyncState, openWatch, snapshotSync } from "./sync.mjs";
 import { writerSubmit } from "./writer.mjs";
 import { dispatchLine, piAutocompleteCommands, piAutocompleteMaxVisible } from "../slashplane.mjs";
-import { entryText, installPiTheme, piAddToHistory, piContextOf, piDockOf, piFooterOf, piGitBranchOf, piHeaderOf, piLiveRows, piMarkdownTheme, piModelOf, piNoteRows, piScreen, piSessionEntriesOf, piStatusRows, piTranscriptDocument } from "./piscreen.mjs";
+import { entryText, installPiTheme, piAddToHistory, piContextOf, piDockOf, piFooterOf, piGitBranchOf, piHeaderOf, piLiveRows, piMarkdownTheme, piModelOf, piModelStatusMessage, piModelStatusWords, piNoteRows, piPendingMessageRows, piPendingMessageWords, piScreen, piSessionEntriesOf, piStatusIndicatorSurface, piStatusRow, piStatusRows, piThemedTextClass, piTranscriptDocument, piWorkingDefaultMessage } from "./piscreen.mjs";
 
 /** How many previous committed prompts pi's Editor history starts with; pi's history is UNEXPORTED at this
  * pin (pi's `EditorOptions` has no history field), so the seed is pi-durable's committed user entries handed
@@ -127,6 +128,24 @@ function piRunFooter({ parts, entries, ui, context, agent = null }) {
  });
 }
 
+/** Which of pi-durable's OWN status lines are its acknowledgement and state-verb ECHOES, which a reader
+ * of the pi-style screen should NOT see: pi's own session shows none of them - pi's `turn_start` arm paints
+ * its animated `WorkingStatusIndicator` and pi's `agent_end` clears it, and a submitted prompt simply becomes
+ * a row in pi's transcript. The acknowledgement triple (`submitted: requestId=... submissionId=... status=...`),
+ * pi's Esc-cancel echo (`cancelled: escape`), the `expanded pi's <kind> (...) into the submitted input` hint and
+ * pi-durable's own state-verb echoes (`new_session: conversationId=...`, `set_model: provider=... id=...`) stay in
+ * the run's `notes` log (and raw stderr for a surface with NO window open, byte-for-byte as before), but they are
+ * not painted while pi's window is open. A line that is NOT such an echo stays visible: a refusal BY NAME (`refused: ...`),
+ * `/session`/`/copy`/`/tree` answers, and a command's own output. The verbs below are pi-durable's own command names
+ * (src/rpc.mjs' ONE handler), and the `: <field>=`/` fields:` shape is src/slashplane.mjs' `renderResponse`, which spells
+ * an ANSWER as `verb: field=value ...` or `verb fields: a,b` and a FAILURE as `verb: <error text>` - so a refusal that
+ * pi-durable could not carry out keeps its line while a successful verb's echo is hidden. */
+const PI_SCREEN_STATE_ECHOES = ["new_session", "switch_session", "fork", "clone", "set_model", "cycle_model", "set_thinking_level", "compact", "clear_queue"];
+export function piScreenAckLine(line) {
+ if (/^(submitted|cancelled): /.test(line) || /^expanded pi's /.test(line)) return true;
+ return PI_SCREEN_STATE_ECHOES.some((verb) => RegExp(`^${verb}(: [A-Za-z][A-Za-z0-9]*=| fields: )`).test(line));
+}
+
 /** The loop: feed pi's dock, and let pi's callbacks say what happened. `reader()` yields keystroke
  * chunks - a real terminal hands one keystroke per chunk (an escape sequence arrives whole), a scripted
  * session hands whole lines, which this file splits into characters because pi-tui's overlay takes one
@@ -160,8 +179,9 @@ export async function piDockLoop({
  // surfaces, or a demo asserting on the lines - writes raw stderr, byte-for-byte as before. A caller that
  // wants its own channel still passes `report`, which is what the offline demos use to capture them.
  const notes = [];
+ const screenNotes = [];
  const say = report ?? ((line) => {
-  if (window) { notes.push(line); return; }
+  if (window) { notes.push(line); if (!piScreenAckLine(line)) screenNotes.push(line); return; }
   process.stderr.write(`${line}\n`);
  });
  const cwd = parts?.intent?.cwd ?? parts?.cwd ?? null;
@@ -247,7 +267,36 @@ export async function piDockLoop({
   const transcriptDocument = new Container();
   const statusBox = new Container();
   const footerBox = new Container();
-  const screen = piScreen({ document: transcriptDocument, editor, status: statusBox, footer: footerBox });
+  const pendingBox = new Container();
+  // pi's queued-message slot, ABOVE pi's dock: pi's `createChatViewport` keeps one `pendingMessages`
+  // container in its dock VStack (chat-viewport.js) and pi's `updatePendingMessagesDisplay`
+  // (interactive-mode.js:4005) refills it in place, which is what makes a question typed WHILE a turn
+  // runs reach the display before the model replies. pi-durable's queue is its own InboxDoc (read through
+  // src/rpc.mjs' `queuedInputs`), so the order shown is pi-durable's admission order.
+  const screen = piScreen({ document: transcriptDocument, editor, status: statusBox, footer: footerBox, pendingMessages: pendingBox });
+  // pi's animated status indicator, built ONCE per run like pi's `this.idleStatus` (its :273 initialiser):
+  // pi's Loader starts an animation interval in its constructor, so the SAME surface lives between frames
+  // and `stop()` runs on every way out below. piDockOf passes `embedWorkingStatus: true`, so pi's
+  // `showStatusIndicator` hands the indicator to pi's editor and pi draws the spinner IN ITS OWN DOCK
+  // BORDER (custom-editor.js `renderTopBorder`), the way pi's default editor shows `Working...`.
+  const statusSurface = await piStatusIndicatorSurface({ ui, editor, thinkingLevel: parts?.settings?.thinkingLevel ?? "off" });
+  // pi's own words for its queued rows, read off pi's dist ONCE rather than re-read per frame.
+  const pendingWords = piPendingMessageWords();
+  // pi's model-selection status row, in pi's OWN words and pi's OWN component: `piModelStatusWords()` reads
+  // pi's `Model: ${model.id}` (and its persisted `Default model: ${model.provider}/${model.id}`) off pi's
+  // pinned dist behind a THROW guard, and `piThemedTextClass()` hands over pi's `ThemedText` so the row is
+  // pi's dim-themed row, coloured only with pi's installed `dim` token (see src/tui/piscreen.mjs).
+  const modelStatusWords = piModelStatusWords();
+  const statusThemedText = await piThemedTextClass();
+  // pi's `showStatus` state (its :289-:291 `lastStatusSpacer`/`lastStatusText`/`lastStatusMessage` fields),
+  // kept by the CALLER here rather than on pi's instance, and pi's status messages still waiting for the
+  // next frame, in the order pi said them.
+  const statusState = { lastStatusSpacer: null, lastStatusText: null, lastStatusMessage: null };
+  const statusQueue = [];
+  const statusTally = { told: 0, rows: 0, updated: 0 };
+  // pi-durable's queue read inside `paint()` is a READ through the conversation handle this run already
+  // holds; a failure is reported once through pi's own note channel rather than crashing a live session.
+  let queueReadFailed = null;
   const paint = async () => {
    const at = size();
    const entries = await committed();
@@ -260,9 +309,59 @@ export async function piDockLoop({
    // said them, so the newest acknowledgement sits in the row just above pi's dock. They live in pi's
    // chatContainer, so they page up and out of the way like the committed rows do, and pi's `follow:
    // "end"` keeps the newest one in view while the view sits at the end.
-   for (const row of piNoteRows(notes)) built.document.addChild(row);
+   for (const row of piNoteRows(screenNotes)) built.document.addChild(row);
+   // pi's status row lands LAST in pi's chat region - the row nearest pi's dock - the way pi's own `showStatus`
+   // appends a status row to pi's chatContainer after whatever the session added before it. A status row
+   // pi painted EARLIER in the run is repainted here too: pi keeps that row alive in pi's chatContainer
+   // between frames (pi never clears it), and this file rebuilds the document IN PLACE every paint, so the
+   // row has to be re-added to stay where pi left it. Two status messages that arrive before anything else
+   // is added hit pi's OWN back-to-back rule, which UPDATES that one row rather than appending another.
+   const statusMessages = statusQueue.splice(0);
+   if (!statusMessages.length && statusState.lastStatusMessage) statusMessages.push(statusState.lastStatusMessage);
+   for (const message of statusMessages) {
+    const drawn = piStatusRow({ chatContainer: built.document, message, state: statusState, themedText: statusThemedText });
+    statusTally.told += 1;
+    statusTally.rows += drawn.added ? 1 : 0;
+    statusTally.updated += drawn.added ? 0 : 1;
+   }
+   // pi's queued-message rows, refilled IN PLACE between frames (pi's container is its OWN component and
+   // pi's dock keeps it): pi's `Spacer(1)` then one `TruncatedText` per queued message in pi-durable's
+   // admission order, in pi's own `Steering: `/`Follow-up: ` words (piPendingMessageWords reads them off
+   // pi's dist and THROWS if a pin changes them). The queue itself is pi-durable's, never a list kept here.
+   pendingBox.clear();
+   try {
+    const queued = await queuedInputs(parts, parts.conversation.id, context);
+    for (const row of piPendingMessageRows({ steeringQueue: queued.steering, followUpQueue: queued.followUp, words: pendingWords }).rows) pendingBox.addChild(row);
+   }
+   catch (error) {
+    // A queue read that fails says so ONCE through the same channel, rather than crashing a live session.
+    if (!queueReadFailed) { queueReadFailed = `${error}`; say(`queued inputs could not be read: ${queueReadFailed}`); }
+   }
+   // pi's status container is REFILLED IN PLACE between frames, so it is emptied first (pi's
+   // `updateStatusContainer` clears its own status container before re-adding its rows); without this the
+   // container grows by its rows EVERY paint and the dock's `shrink: 1, minSize: 0` status slot crowds the
+   // queued-message rows out of the screen (measured: 33 paints left 66 status rows and NO `Steering:` row).
    statusBox.clear();
-   for (const row of piStatusRows(live?.live)) statusBox.addChild(row);
+   // pi's OWN animated indicator, not a row spelled here: pi's `turn_start` arm shows its
+   // `WorkingStatusIndicator` while the session is streaming (interactive-mode.js:2869 -> `showWorkingStatusIndicator`
+   // :1931 -> pi's `defaultWorkingMessage`) and pi's `agent_end` clears it (:3063). pi-durable's own
+   // `LiveState.run` is what says the same thing - its dist doc calls it "present exactly while busy" -
+   // so the row pi draws is pi's spinner riding pi's dock border, and the harness's `running`/`idle`
+   // WORD row is replaced by it while the window is open (the hint rows pi draws stay).
+   const liveNow = live?.live ?? null;
+   if (liveNow?.run) {
+    statusSurface.showWorking(piWorkingDefaultMessage());
+    // piDockOf passes `embedWorkingStatus: true`, so pi MUST take the border route here; if a pin stops
+    // shipping that, drawing our own spinner would be a different product, so this throws and the matrix row gets re-measured.
+    if (!statusSurface.embedded()) throw new Error("pi's dock no longer embeds pi's working status indicator - the capability matrix's row no longer holds");
+   }
+   else {
+    // pi's `clearStatusIndicator("working")` (its :1926 arm): dispose, then pi re-adds its ONE IdleStatus
+    // only in `regular` mode with `ui.getClearOnShrink()` on, which an embedded clear never reaches.
+    const idleRow = statusSurface.clear("working");
+    if (idleRow) statusBox.addChild(idleRow);
+   }
+   for (const row of piStatusRows(liveNow, { statusLabel: false })) statusBox.addChild(row);
    footerBox.clear();
    footerBox.addChild(piRunFooter({ parts, entries, ui, context, agent }));
    // pi's OWN guard (`setLayoutRoot` returns when the root is the same component) makes a stable root
@@ -315,6 +414,16 @@ export async function piDockLoop({
    slash.push(decision);
    if (decision.handled !== "fallthrough") {
     for (const line of decision.lines) say(line);
+    // pi's OWN status row for a model switch, and pi shows it only when the switch SUCCEEDED: pi's
+    // `handleModelCommand` (:4465) prints `Model: ${model.id}` right after `this.session.setModel(model, { persist: false })`.
+    // The success test is pi-durable's OWN answer record for the verb (`responses`, not a re-parse of the
+    // printed line), and the NAME pi's row prints is the model the conversation answers with NOW - piModelOf
+    // over `conversation.agent()`, read again just below, i.e. the model AFTER this switch, not the one
+    // this invocation opened with. This harness never persists a model default, so pi's persisted
+    // `Default model: <provider>/<id>` arm is named in the capability matrix rather than painted.
+    if ((decision.responses ?? []).some((response) => response?.command === "set_model" && response.success)) {
+     statusQueue.push(piModelStatusMessage(modelStatusWords, piModelOf(parts, { agent: await currentAgent() })));
+    }
     // WHERE THE DRAFT GOES AFTER pi's DECISION. pi-tui's own `Editor.submitValue()` (dist/components/
     // editor.js:1145) has ALREADY taken the draft out of pi's Editor (`this.state = { lines: [""], ... }`
     // runs before `this.onSubmit(result)`), so the dock is empty at the moment this branch runs, and
@@ -367,34 +476,45 @@ export async function piDockLoop({
   return quit.word !== null;
  };
 
- if (reader) {
-  for await (const chunk of reader()) {
-   const keys = keystrokes ? [chunk] : [...`${chunk}${chunk.endsWith("\n") ? "" : "\n"}`];
-   for (const key of keys) {
-    editor.handleInput(key);
-    noteCaret();
-    if (drafts.length || cancelled.length || quit.word) break;
+ // pi's Loader starts an animation interval in its CONSTRUCTOR (pi-tui dist/components/loader.js:
+  // `setIndicator` -> `start()` -> `restartAnimation()` -> `setInterval(...)`), and pi's own way to stop
+  // it is `Loader.stop()`/`StatusIndicator.dispose()`. So `statusSurface.stop()` runs on EVERY way out of
+  // the feed loop below - a quit word, pi's Esc/ctrl+D/ctrl+C rules, a shutdown signal, an exhausted
+  // reader, a paint that threw, or the caller throwing - because a live interval is what keeps the
+  // process alive after pi's alt screen has already been torn down.
+ try {
+  if (reader) {
+   for await (const chunk of reader()) {
+    const keys = keystrokes ? [chunk] : [...`${chunk}${chunk.endsWith("\n") ? "" : "\n"}`];
+    for (const key of keys) {
+     editor.handleInput(key);
+     noteCaret();
+     if (drafts.length || cancelled.length || quit.word) break;
+    }
+    if (await drain()) break;
+    await paint();
    }
-   if (await drain()) break;
-   await paint();
+  }
+  else {
+   // No reader: pi's OWN input routing does the feeding. pi-tui's terminal reads the real terminal
+   // (`ProcessTerminal.start()` hands it an input handler) and `tui.js handleTerminalInput` delivers the
+   // bytes to `this.focusedComponent.handleInput`, so the harness never reads stdin or parses a keystroke
+   // itself; pi's keybinding layer above turns them into the callbacks this file records.
+   ui.setFocus(editor);
+   for (;;) {
+    await new Promise((sleep) => setTimeout(sleep, settleMs));
+    noteCaret();
+    if (await drain()) break;
+    // A shutdown signal is NOT a keystroke, so pi's keybinding layer cannot name it: the caller says
+    // when the session was asked to stop, and this loop leaves so the caller's ordinary cleanup (close
+    // the Harness, release the claim) runs instead of a hard kill that leaves a stale lock.
+    if (shouldStop?.() === true) { quit.word = quit.word ?? "signal"; break; }
+    await paint();
+   }
   }
  }
- else {
-  // No reader: pi's OWN input routing does the feeding. pi-tui's terminal reads the real terminal
-  // (`ProcessTerminal.start()` hands it an input handler) and `tui.js handleTerminalInput` delivers the
-  // bytes to `this.focusedComponent.handleInput`, so the harness never reads stdin or parses a keystroke
-  // itself; pi's keybinding layer above turns them into the callbacks this file records.
-  ui.setFocus(editor);
-  for (;;) {
-   await new Promise((sleep) => setTimeout(sleep, settleMs));
-   noteCaret();
-   if (await drain()) break;
-   // A shutdown signal is NOT a keystroke, so pi's keybinding layer cannot name it: the caller says
-   // when the session was asked to stop, and this loop leaves so the caller's ordinary cleanup (close
-   // the Harness, release the claim) runs instead of a hard kill that leaves a stale lock.
-   if (shouldStop?.() === true) { quit.word = quit.word ?? "signal"; break; }
-   await paint();
-  }
+ finally {
+  statusSurface.stop();
  }
 
  if (liveWatch) await liveWatch.stop();
@@ -406,6 +526,8 @@ export async function piDockLoop({
   clears: seenClears,
   caret,
   notes: notes.slice(),
+  screenNotes: screenNotes.slice(),
+  status: statusTally,
   acks,
   submitted: acks.length,
   cancelled: seenCancels.length,

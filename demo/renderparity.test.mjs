@@ -35,7 +35,7 @@ import { tmpdir } from "node:os";
 import { stripTerminalSequences } from "@earendil-works/pi-tui";
 import { initTheme, keyHint, keyText } from "@earendil-works/pi-coding-agent";
 import { openStore, readEntries, listConversations } from "../src/readapi.mjs";
-import { entryText } from "../src/tui/piscreen.mjs";
+import { entryText, piWorkingDefaultMessage } from "../src/tui/piscreen.mjs";
 
 const ROOT = process.cwd();
 const W = 52;
@@ -49,7 +49,21 @@ function record(ok, label, detail = "") {
 
 // pi's transient-scrollbar thumb and pi's Box border glyph, as pi paints them (the demo only reads them).
 const THUMB = "\u2503";
+// A row of pi's Box border rule ACROSS THE WHOLE width, as pi paints it when nothing rides the border.
 const BORDER = new RegExp("^([\u2500\u2501])\\1{" + String(W - 1) + "}$");
+// pi's BORDER ROW, the way pi draws it once pi's animated indicator rides it: pi's `CustomEditor.renderTopBorder`
+// (pi-coding-agent dist/modes/interactive/components/custom-editor.js) keeps the row EXACTLY the terminal width
+// and starts it with pi's own `"── "` and ends it with pi's border rule, with pi's indicator and pi's own working
+// word BETWEEN the rules. MEASURED at a 52x26 pty on this tree: ONE run's 25 frames showed THREE distinct border
+// rows - pi's pure rule row (52 of pi's `─`) and pi's rule carrying `── ⠋ Working ` and `── ⠙ Working `, each
+// 52 characters wide with pi's rule filling the rest - so pi-tui's Loader showed TWO of pi's own braille frames
+// across that run; a LATER run of 22 frames showed pi's `⠋` glyph only, since pi's Loader interval decides the
+// animation phase and the demo claims NOTHING about the glyph CHANGING. What BOTH runs answer, and what the row
+// below measures, is EXACTLY TWO pi-full-width border rows per frame (this tree 25 frames / 22 frames, the tagged
+// tree 22 frames), where a pure-rule matcher alone answers ONE on the frames whose run is live.
+const BORDERROW = (line) => rowWidth(line) === W && /^[─━]/.test(line) && /[─━]$/.test(line);
+const PI_WORKING = piWorkingDefaultMessage(); // pi's own word, read off pi's dist - never typed here
+function spinnerRow(line) { return BORDERROW(line) && line.includes(PI_WORKING); }
 function rowWidth(line) { return [...line].length; }
 
 // THE ONE keystroke script, typed the same way at BOTH trees: four prompts, pi's `tui.altScreen.pageUp` byte
@@ -152,7 +166,7 @@ function state(tree, keystroke) {
 function repaints(tree, keystroke) { return tree.frames.filter((entry) => keystrokeOf(entry.window) === keystroke).length; }
 function rowsOf(frame) { return frame?.rows ?? []; }
 function dockRows(frame) {
- const marks = rowsOf(frame).map((line) => BORDER.test(line)).flatMap((ok, index) => ok ? [index] : []);
+ const marks = rowsOf(frame).map((line) => BORDERROW(line)).flatMap((ok, index) => ok ? [index] : []);
  if (marks.length < 2) return [];
  const inside = [];
  for (let r = marks[0] + 1; r < marks[marks.length - 1]; r += 1) inside.push(rowsOf(frame)[r]);
@@ -249,12 +263,12 @@ const PARITY = [
  ["harness ack lines never land in the dock: no frame paints a `submitted:`/`set_model:` row between pi's two dock borders",
   (tree) => tree.frames.every((frame) => !insideDock(frame, "submitted: requestId=") && !insideDock(frame, "set_model:")),
   (tree) => `framesInsideDock=${tree.frames.filter((frame) => insideDock(frame, "submitted: requestId=") || insideDock(frame, "set_model:")).length}/${tree.frames.length}`],
- ["an ack line becomes pi's OWN wrapped rows: at least one frame carries `status=placed` as a row of its own under its `submitted:` row",
-  (tree) => tree.frames.some((frame) => rowsOf(frame).some((line, index) => line.includes("submitted: requestId=") && rowsOf(frame)[index + 1] === "status=placed")),
-  (tree) => `wrappedFrames=${tree.frames.filter((frame) => rowsOf(frame).some((line, index) => line.includes("submitted: requestId=") && rowsOf(frame)[index + 1] === "status=placed")).length}`],
- ["no harness line is painted WIDER than the terminal: every row carrying an ack line fits pi's width",
-  (tree) => tree.frames.every((frame) => rowsOf(frame).every((line) => !ackRow(line) || rowWidth(line) <= W)),
-  (tree) => `widestAckRow=${Math.max(0, ...tree.frames.map((frame) => Math.max(0, ...rowsOf(frame).filter(ackRow).map(rowWidth))))}`],
+ ["pi's animated working-status indicator rides pi's dock TOP BORDER rather than a row of its own: some frame paints a full-width border row carrying pi's own working word (piWorkingDefaultMessage reads it off pi's dist, the demo types no word)",
+  (tree) => tree.frames.some((frame) => rowsOf(frame).some(spinnerRow)),
+  (tree) => `spinnerFrames=${tree.frames.filter((frame) => rowsOf(frame).some(spinnerRow)).length} glyphs=${[...new Set(tree.frames.flatMap((frame) => rowsOf(frame)).filter(spinnerRow).map((line) => [...line].filter((ch) => ch >= "\u2800" && ch <= "\u28ff").join("")))].sort().join("/")}`],
+ ["pi-durable's acknowledgement and state-echo lines stay OFF the painted screen while pi's window is open: NO frame paints a `submitted:`/`status=placed`/`set_model:`/`new_session:` row on ANY row, dock or transcript",
+  (tree) => tree.frames.every((frame) => rowsOf(frame).every((line) => !ackRow(line))),
+  (tree) => `ackPaintedFrames=${tree.frames.filter((frame) => rowsOf(frame).some(ackRow)).length}/${tree.frames.length}`],
  ["the dock's hint row is pi's OWN words: some frame paints a row equal to pi's `keyHint` output for pi's own action id",
   (tree) => tree.frames.some((frame) => exactRow(frame, piHint)),
   (tree) => `hintRows=${tree.frames.filter((frame) => exactRow(frame, piHint)).length}`],
@@ -282,9 +296,12 @@ oldTree.texts = await userTexts(join(oldRun, "store.sqlite"));
 const HOLDS = [
  ["pi's follow-end rule still re-engages AT the bottom: the screen after pi's sixth prompt shows it",
   (tree) => hasRow(state(tree, 8), "sixth prompt"), (tree) => `row=${rowsOf(state(tree, 8)).findIndex((line) => line.includes("sixth prompt"))}`],
- ["pi's dock borders stay WHOLE in every frame: exactly two rows of pi's Box border, each exactly the terminal width",
-  (tree) => tree.frames.every((frame) => rowsOf(frame).filter((line) => BORDER.test(line)).length === 2),
-  (tree) => `badFrames=${tree.frames.filter((frame) => rowsOf(frame).filter((line) => BORDER.test(line)).length !== 2).length}`],
+ ["pi's dock borders stay WHOLE in every frame: exactly two rows are pi's full-width border, each starting AND ending with pi's Box border rule (pi's spinner may ride between the rules of pi's top one)",
+  (tree) => tree.frames.every((frame) => rowsOf(frame).filter(BORDERROW).length === 2),
+  (tree) => `wholeBorderPairFrames=${tree.frames.filter((frame) => rowsOf(frame).filter(BORDERROW).length === 2).length}/${tree.frames.length} pureBorderFrames=${tree.frames.filter((frame) => rowsOf(frame).filter((line) => BORDER.test(line)).length === 2).length}/${tree.frames.length}`],
+ ["pi's spinner never crowds the dock INTERIOR: no row BETWEEN pi's two dock borders carries pi's working word - the indicator rides pi's border rule, it does not become a row pi's dock has to squeeze out",
+  (tree) => tree.frames.every((frame) => dockRows(frame).every((line) => !spinnerRow(line))),
+  (tree) => `interiorSpinnerRows=${tree.frames.reduce((sum, frame) => sum + dockRows(frame).filter(spinnerRow).length, 0)}`],
  ["pi's Esc still clears a kept draft: the screen after pi's Esc paints no `/goal keep going` between the borders",
   (tree) => !insideDock(state(tree, 13), "/goal keep going"), (tree) => `kept=${insideDock(state(tree, 13), "/goal keep going")}`],
  ["the refusal is still refused BY NAME: its rows close with `refused by name` and name the verb",

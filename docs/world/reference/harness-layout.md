@@ -4,7 +4,7 @@ Kind: reference. This page names one surface: where the code, the demos, the che
 and what each directory is for. It states no steps to follow and no behaviour rules; those live in the
 other reference pages.
 
-Measured at tree `0687bc1e8f4f585c2e50d42b18526b51015462c1`, pin `v1.5.1`
+Measured at tree `23c249ea0de0e39c9d5ccb7bbd18e950cab48af7`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`). The counts below carry the command that prints them.
 
 ## The code
@@ -26,15 +26,19 @@ Measured at tree `0687bc1e8f4f585c2e50d42b18526b51015462c1`, pin `v1.5.1`
 
 | Path | What it is |
 | --- | --- |
-| `demo/` | the offline demo suite. `*.test.mjs` are the checks the suite runs; `*-interactive`, `*-writer`, and `*-reader` are fixtures a demo drives |
+| `demo/` | the offline demo suite. `*.test.mjs` are the checks the suite runs; `*-interactive`, `*-writer`, `*-reader`, and `cli-open.mjs` are fixtures a demo drives |
 | `scripts/suite.mjs` | runs every demo plus the audits its own list names, then prints one provenance line and one tally |
 | `scripts/sync-pi.mjs` | the pin discipline: the pin, the declared set, the resolved set, and drift (only without `--offline`) |
 | `scripts/render-matrix.mjs` | prints the capability matrix from `src/packages/matrix.mjs`; the generated reference page is its output, never a hand edit |
+| `scripts/render-claims.mjs` | prints the claims index from the claim pages under `docs/world/claims/`; that page is its output, never a hand edit |
+| `scripts/render-invariants.mjs` | prints the structural-rule table from the rules this repo says it keeps; `docs/world/reference/invariants.md` is its output, never a hand edit |
 | `scripts/ptydrive.mjs` | the committed pty driver the terminal proofs run through |
 | `scripts/audit-orchestration.mjs` | no code-level dependency on the orchestration concepts this harness dropped |
 | `scripts/audit-provenance.mjs` | every source file names where it came from, and `--markdown` prints the generated table |
 | `scripts/audit-pi-docs.mjs` | every capability pi's own vendored docs enumerate is named by a matrix row or called by harness source |
 | `scripts/audit-doc-claims.mjs` | every claim page under `docs/world/claims/` still answers with the output it quotes |
+| `scripts/audit-claim-drift.mjs` | the claim set is current on this tree, every `state: fixed` claim names a `closed_by` certificate git resolves, and every generated page still equals what generates it |
+| `scripts/audit-invariants.mjs` | the structural rules this repo says it keeps are checked against the tracked source, so a violation is a hard exit rather than a paragraph a reader skims |
 | `docs/world/` | the docs, split by kind: tutorial, how-to, reference, explanation, decisions, claims, runbooks |
 
 The suite's tally counts both kinds of check. Read the two lists off the run rather than off this page:
@@ -47,18 +51,20 @@ node scripts/suite.mjs | tail -1
 
 ```text
 20
-	for (const script of ["audit-orchestration.mjs", "audit-provenance.mjs", "audit-pi-docs.mjs", "audit-doc-claims.mjs"]) {
-SUITE pass=24 fail=0 demos+audits=24 (tree=0687bc1e8f4f585c2e50d42b18526b51015462c1)
+	for (const script of ["audit-orchestration.mjs", "audit-provenance.mjs", "audit-pi-docs.mjs", "audit-doc-claims.mjs", "audit-claim-drift.mjs", "audit-invariants.mjs"]) {
+SUITE pass=26 fail=0 demos+audits=26 (tree=23c249ea0de0e39c9d5ccb7bbd18e950cab48af7)
 ```
 
-Twenty demos and four audits make that tally. The two generated pages are regenerated, not edited:
+Twenty demos and six audits make that tally. The four generated pages are regenerated, not edited:
 
 ```bash
 node scripts/render-matrix.mjs | diff - docs/world/reference/package-support.md
 node scripts/audit-provenance.mjs --markdown | diff - docs/world/reference/provenance.md
+node scripts/render-claims.mjs | diff - docs/world/reference/claims-index.md
+node scripts/render-invariants.mjs | diff - docs/world/reference/invariants.md
 ```
 
-Both diffs printed nothing at the tree above. A drift between a generator and its committed page is a
+All four diffs print nothing at the tree above. A drift between a generator and its committed page is a
 finding, and the runbook is where a finding gets listed.
 
 ## The scratch paths
@@ -84,8 +90,7 @@ file extracted from it names the source path in its provenance header, which the
 
 ## Related
 
-- [The package support matrix](./package-support.md) and [the provenance page](./provenance.md) are the two
-  generated pages named above.
+- [The package support matrix](./package-support.md), [the provenance page](./provenance.md), [the claims index](./claims-index.md) and [the invariants page](./invariants.md) are the four generated pages named above.
 - [The parity sweep](./parity-sweep.md) counts the refusals per pi doc.
 - [What this repo proves](../explanation/what-this-repo-proves.md) states what the tallies prove.
 - [The CLI surface](./cli-surface.md) names the verbs the entry points answer.

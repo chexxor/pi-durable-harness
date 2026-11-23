@@ -23,6 +23,11 @@
 // WHAT THIS HELPER DOES NOT DECIDE: what a keystroke MEANS. It types bytes; pi's components decide meaning.
 // It never interrupts a child that is still typing: the settling signal is sent only after EVERY keystroke
 // has been written and the child is still alive, so a run that is asked to stop still runs its own cleanup.
+// WHEN it types is nameable by the caller: --ready TEXT gates the keystrokes on the child's OWN output
+// line (the harness CLI's 'plane:' inventory line, printed after it composed pi's plane and before it
+// draws, measured at 1.03-1.56s while firstPaint is only 0.08-0.15s), and --settle S gates them on the
+// child painting nothing for S seconds (for a child that prints no inventory). With neither flag the
+// caller's --after/--gap schedule is used exactly as before.
 
 import { spawn } from "node:child_process";
 import { writeFileSync, mkdirSync } from "node:fs";
@@ -40,6 +45,7 @@ const PY = String.raw`
 import json, os, pty, tty, subprocess, select, sys, time, signal
 opt = json.loads(sys.argv[1]); feeds = [bytes.fromhex(x) for x in opt["feeds"]]
 timeout = float(opt["timeout"]); after = float(opt["after"]); gap = float(opt["gap"])
+ready = opt["ready"]; settle = float(opt["settle"])
 master, slave = pty.openpty()
 # pi's own size rule (process.stdout.columns, else --width/--height) reads the TERMINAL's winsize when
 # one exists, so a capture that must be small asks the pty for that size explicitly - python stdlib tty.
@@ -48,6 +54,8 @@ if opt["winsize"]:
 proc = subprocess.Popen(opt["argv"], stdin=slave, stdout=slave, stderr=slave, preexec_fn=lambda: tty.setraw(slave))
 os.close(slave)
 out_ref = [b""]
+seen_ref = [b""]
+last_paint = [time.time()]
 segments = []
 def drain(seconds, limit=0.15):
   t0 = time.time()
@@ -57,22 +65,44 @@ def drain(seconds, limit=0.15):
         chunk = os.read(master, 65536)
         if not chunk: return False
         out_ref[0] += chunk
+        seen_ref[0] += chunk
+        last_paint[0] = time.time()
     except OSError: return False
   return True
 def close(label):
   painted, out_ref[0] = out_ref[0], b""
   segments.append([label, painted])
-# pi-tui's start() negotiates the keyboard protocol and raw mode before any keystroke is taken; a human's
-# first keystroke always arrives after that, so the first feed waits for the first paint.
+# WHEN a keystroke is allowed. A HUMAN types a line, reads the answer, then types the next one, so
+# the feeds are spaced apart rather than arriving back to back: pi repaints its window BETWEEN
+# keystrokes, and back-to-back feeds land both drafts in ONE drain, which leaves nothing to repaint.
+# Beyond that spacing, the FIRST keystroke waits for the CHILD's own readiness signal, when the
+# caller names one (--ready TEXT / --settle S; with neither, this helper types on the caller's
+# schedule exactly as before):
+# - ready TEXT: the child printed TEXT. For the harness's own CLI that is its 'plane:' inventory
+#   line, printed once per run AFTER it composed pi's plane (pi's packages, settings, theme) and
+#   BEFORE it draws, which is the first moment the run can take a keystroke. Measured: typing at a
+#   fixed 1.5s instead landed while the run was still composing its plane on ~1/3 of pinned runs,
+#   and the run's OWN trailer said submitted=0, so the keystroke never became an admitted input.
+#   firstPaint is NOT a readiness signal: measured firstPaint=0.08-0.15s while 'plane:' appears at
+#   1.03-1.56s. The startup marker string 'pi-durable session' measured readyAt=null in 2/2 runs
+#   (pi's theme colours split those bytes), so it is not a signal either.
+# - settle S: the child painted nothing for S seconds, i.e. it stopped negotiating and waits for
+#   input - the signal for a child that prints no inventory line.
+# Bounded fallback: if no signal arrives within 8s of the run start, type on the schedule anyway,
+# so a run is never left untyped; the child's own assertions still report the missing marker.
 sent = 0
-# A window's label names the keystroke whose PAINT the window holds, and the window is closed at the NEXT
-# write (bytes arrive after the write that asked for them).
 pending = "startup paint before the first keystroke"
+readyAt = None
 t0 = time.time()
+run_t0 = t0
 while time.time() - t0 < timeout:
   if proc.poll() is not None: break
+  if readyAt is None and ready and ready.encode() in seen_ref[0]: readyAt = time.time()
+  gate = (readyAt is not None) if ready else False
+  gate = gate or (settle > 0 and time.time() - last_paint[0] >= settle) or (time.time() - run_t0 > 8)
+  settled = (readyAt is None) or (time.time() - readyAt >= 0.4)
   need = after if sent == 0 else gap
-  if sent < len(feeds) and time.time() - t0 >= need:
+  if sent < len(feeds) and time.time() - t0 >= need and gate and settled:
     close(pending)
     os.write(master, feeds[sent]); sent += 1
     pending = "response to keystroke%d %r" % (sent, feeds[sent - 1])
@@ -88,7 +118,7 @@ if out_ref[0]: close("settling")
 try:
   proc.wait(timeout=10)
 except Exception: pass
-sys.stdout.write(json.dumps({"exit": proc.returncode, "sent": sent, "segments": [[l, b.hex()] for l, b in segments]}))
+sys.stdout.write(json.dumps({"exit": proc.returncode, "sent": sent, "readyAt": (round(readyAt - run_t0, 3) if readyAt is not None else None), "segments": [[l, b.hex()] for l, b in segments]}))
 `.trim();
 
 // One escape decoder so a feed survives copy-paste edits: \r is ENTER, \e is ESC (so \e[A is pi's up-arrow
@@ -113,7 +143,7 @@ function decodeKeystroke(text) {
 
 const argv = process.argv.slice(2);
 const feeds = [];
-const opts = { timeout: 25, after: 1.5, gap: 0.6, capture: null, quiet: false, json: false, winsize: null };
+const opts = { timeout: 25, after: 1.5, gap: 0.6, capture: null, quiet: false, json: false, winsize: null, ready: "", settle: 0 };
 const child = [];
 let mode = "opts";
 for (let i = 0; i < argv.length; i++) {
@@ -131,6 +161,8 @@ for (let i = 0; i < argv.length; i++) {
  if (t === "--after") { opts.after = Number(argv[++i]); continue; }
  if (t === "--gap") { opts.gap = Number(argv[++i]); continue; }
  if (t === "--winsize") { opts.winsize = [argv[++i], argv[++i]]; continue; }
+ if (t === "--ready") { opts.ready = String(argv[++i]); continue; }
+ if (t === "--settle") { opts.settle = Number(argv[++i]); continue; }
  if (t === "--quiet") { opts.quiet = true; continue; }
  if (t === "--json") { opts.json = true; continue; }
  if (t === "--help" || t === "-h") {
@@ -141,6 +173,8 @@ for (let i = 0; i < argv.length; i++) {
   console.log("  a segment's label names the keystroke whose PAINT the segment holds ('response to keystrokeN ...').");
   console.log("  --capture PREFIX writes PREFIX.screen (raw painted bytes) and PREFIX.plain (pi-tui's own stripped text).");
   console.log("  --winsize COLS ROWS sizes that terminal (pi's own size rule reads the terminal first).");
+  console.log("  --ready TEXT types only after the child's own output contains TEXT (e.g. the CLI's plane: line).");
+  console.log("  --settle S types only after the child has painted nothing for S seconds.");
   process.exit(0);
  }
  console.error(`ptydrive: not a helper flag: ${t}`);
@@ -151,7 +185,7 @@ if (!child.length) { console.error("ptydrive: no child argv after --"); process.
 async function awaitExit(proc) { return await new Promise((done) => proc.once("exit", done)); }
 
 async function run(childArgv) {
- const helper = spawn("python3", ["-c", PY, JSON.stringify({ argv: childArgv, feeds, timeout: opts.timeout, after: opts.after, gap: opts.gap, winsize: opts.winsize })], { stdio: ["pipe", "pipe", "pipe"] });
+ const helper = spawn("python3", ["-c", PY, JSON.stringify({ argv: childArgv, feeds, timeout: opts.timeout, after: opts.after, gap: opts.gap, ready: opts.ready, settle: opts.settle, winsize: opts.winsize })], { stdio: ["pipe", "pipe", "pipe"] });
  let out = "";
  let err = "";
  helper.stdout.on("data", (chunk) => { out += chunk.toString(); });
@@ -161,7 +195,7 @@ async function run(childArgv) {
  try {
   const parsed = JSON.parse(out);
   const segments = (parsed.segments ?? []).map(([label, hex]) => ({ label, bytes: Buffer.from(String(hex), "hex") }));
-  return { exit: parsed.exit, segments, sent: parsed.sent, error: null };
+  return { exit: parsed.exit, segments, sent: parsed.sent, readyAt: parsed.readyAt, error: null };
  } catch (err2) {
   return { exit: null, segments: [], error: `pty allocator answered unparseably: ${String(err2?.message ?? err2)}: ${out.slice(0, 200)}` };
  }
@@ -185,7 +219,7 @@ async function main() {
    if (seg.plain.trim()) console.log(seg.plain);
   }
  }
- if (opts.json) console.log(JSON.stringify({ exit: result.exit, sent: result.sent, bytes: total, segments: result.segments.map((s) => s.label) }));
+ if (opts.json) console.log(JSON.stringify({ exit: result.exit, sent: result.sent, bytes: total, readyAt: result.readyAt, segments: result.segments.map((s) => s.label) }));
  console.log(`ptydrive: child exit=${result.exit ?? "unknown"} keystrokes written=${result.sent ?? "?"} painted bytes=${total} capture=${opts.capture ?? "not written"}`);
  return result.exit === 0 ? 0 : 0; // the child's verdict is what a caller greps for; the helper's own failure exits 2 above
 }
