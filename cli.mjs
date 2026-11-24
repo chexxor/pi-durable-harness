@@ -372,8 +372,16 @@ async function main() {
   // reading pi's own plane rather than a bare pi-durable session. Nothing here is remembered.
   const res = parts.resources ?? {};
   const count = (list) => (Array.isArray(list) ? list.length : 0);
-  const namesOf = (list) => list.map((row) => row?.name ?? row?.id ?? row?.package ?? String(row)).filter(Boolean).join(",");
-  console.error(`plane: packages=${count(res.packages)} (${namesOf(res.packages)}) extensions=${count(res.loaderExtensions)} loaded=${count(res.extensionPaths)} bridged=${count(res.durableExtensions)} commands=${count(res.commands)} shortcuts=${count(res.shortcuts)} templates=${count(res.promptTemplates)} skills=${count(res.skills)} themes=${count(res.themes)} contextFiles=${count(res.contextFiles)} theme=${res.themeName ?? "pi names none"} settings=${count(res.settingsPaths)} unmappedSettings=${count(res.unmappedSettings)} skipped=${(res.skipped ?? []).length ? (res.skipped ?? []).map((s) => typeof s === "string" ? s : s?.kind).join(" ") : "none"}`);
+  // pi keeps installed packages on BOTH of its planes - discover.mjs' own words for the roots it scans are
+  // "user" (`<agentDir>/npm/node_modules`) and "project" (`<cwd>/.pi/npm/node_modules`) - and the SAME name
+  // can be installed on both, which is what a run in a workspace that installed it locally sees. The count
+  // stays one row per plane because that is what is on disk; each row names the plane it was read from, so a
+  // doubled name reads as two installs rather than as a miscount. The plane words are discover.mjs' own.
+  const packageRowsOf = (list) => list.map((row) => {
+    const name = row?.name ?? row?.id ?? row?.package ?? String(row);
+    return row?.plane ? `${name}@${row.plane}` : String(name);
+  }).filter(Boolean).join(",");
+  console.error(`plane: packages=${count(res.packages)} (${packageRowsOf(res.packages)}) extensions=${count(res.loaderExtensions)} loaded=${count(res.extensionPaths)} bridged=${count(res.durableExtensions)} commands=${count(res.commands)} shortcuts=${count(res.shortcuts)} templates=${count(res.promptTemplates)} skills=${count(res.skills)} themes=${count(res.themes)} contextFiles=${count(res.contextFiles)} theme=${res.themeName ?? "pi names none"} settings=${count(res.settingsPaths)} unmappedSettings=${count(res.unmappedSettings)} skipped=${(res.skipped ?? []).length ? (res.skipped ?? []).map((s) => typeof s === "string" ? s : s?.kind).join(" ") : "none"}`);
   // pi's explicit resource paths (`--extension/-e`, `--skill`, `--prompt-template <path>`): name WHICH
   // entries of this run's plane came from a path the caller gave, and what they registered, so a demo
   // can assert the load rather than comparing a total that depends on which pi packages are installed.

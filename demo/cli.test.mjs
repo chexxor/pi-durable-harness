@@ -70,8 +70,16 @@ async function awaitExit(child) {
  return await new Promise((done) => child.once("exit", done));
 }
 
-async function runScript(script, args, { stdin = null, killAfterMs = null, killWhen = null } = {}) {
- const child = spawn("node", [script, ...args], { cwd: ROOT, stdio: ["pipe", "pipe", "pipe"] });
+async function runScript(script, args, { stdin = null, killAfterMs = null, killWhen = null, env = null } = {}) {
+ // `env` is for runs whose fixture HAS to control where pi looks: pi's `getAgentDir()` honours
+ // `PI_CODING_AGENT_DIR` (`node_modules/@earendil-works/pi-coding-agent/dist/config.js`, `ENV_AGENT_DIR`).
+ // `spawn`'s `env` REPLACES the environment rather than adding to it, so a fixture run spreads `process.env`
+ // first - a run that lost PATH or HOME would fail for a reason that has nothing to do with the check.
+ const child = spawn("node", [script, ...args], {
+  cwd: ROOT,
+  stdio: ["pipe", "pipe", "pipe"],
+  ...(env ? { env: { ...process.env, ...env } } : {}),
+ });
  let stdout = "";
  let stderr = "";
  child.stdout.on("data", (chunk) => { stdout += String(chunk); });
@@ -431,6 +439,34 @@ async function main() {
   numOf(offLine, "bridged") < numOf(planeLine, "bridged") && numOf(offLine, "themes") < numOf(planeLine, "themes"),
   "--no-extensions and --no-themes stop those kinds and the run names both in its own inventory",
   `skipped=${(offLine.match(/skipped=([^ ]+( [^ ]+)*)/) ?? [])[1] ?? "-"} bridged=${numOf(planeLine, "bridged")} -> ${numOf(offLine, "bridged")} themes=${numOf(planeLine, "themes")} -> ${numOf(offLine, "themes")}`);
+ // pi keeps installed packages on BOTH of its planes - `src/packages/discover.mjs` scans `<agentDir>/npm/node_modules`
+ // (its own word "user") and `<cwd>/.pi/npm/node_modules` (its own word "project") - and the SAME name can be
+ // installed on both, which is what a run in a workspace that installed the package locally sees: a bare count of
+ // 6 for 5 names looked like a miscount. The fixture below makes that case without depending on this machine:
+ // a hermetic agent dir via pi's `PI_CODING_AGENT_DIR` plus the same `dup-pkg` under the fixture cwd's project
+ // plane, so this run's package set is exactly the two installs it made.
+ const agentDir = mkdtempSync(join(tmpdir(), "dh-agent-"));
+ const twoPlaneCwd = mkdtempSync(join(tmpdir(), "dh-2plane-"));
+ for (const dir of [join(agentDir, "npm", "node_modules", "dup-pkg"), join(twoPlaneCwd, ".pi", "npm", "node_modules", "dup-pkg")]) {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "dup-pkg", version: "0.0.1", main: "index.js" }) + "\n");
+  writeFileSync(join(dir, "index.js"), "module.exports = {};\n");
+ }
+ const twoPlaneRun = await runScript(CLI, ["--store", join(twoPlaneCwd, "h.sqlite"), "--cwd", twoPlaneCwd, "--faux", fauxReply, "-p", "two plane check"],
+  { env: { PI_CODING_AGENT_DIR: agentDir } });
+ const twoPlaneLine = twoPlaneRun.stderr.split("\n").find((l) => l.startsWith("plane:")) ?? "";
+ const packageRows = (line) => ((line.match(/packages=\d+ \(([^)]*)\)/) ?? [])[1] ?? "").split(",").filter(Boolean);
+ const namesPlane = (row) => /@(user|project|extra)$/.test(row);
+ record(twoPlaneRun.exit === 0 && numOf(twoPlaneLine, "packages") === 2 &&
+  packageRows(twoPlaneLine).includes("dup-pkg@user") && packageRows(twoPlaneLine).includes("dup-pkg@project"),
+  "the same package installed on both of pi's package planes shows as the two rows it is (dup-pkg@user, dup-pkg@project), not a count of 2 over two indistinguishable names",
+  `plane=${twoPlaneLine.slice(0, 190)}`);
+ record(packageRows(twoPlaneLine).length === numOf(twoPlaneLine, "packages") &&
+  packageRows(twoPlaneLine).every(namesPlane) && packageRows(planeLine).every(namesPlane),
+  "every packages= row a run prints names the pi discovery plane that row was read from, so a doubled name reads as two installs",
+  `fixture=${packageRows(twoPlaneLine).join(",")} this machine=${packageRows(planeLine).join(",")}`);
+ rmSync(agentDir, { recursive: true, force: true });
+ rmSync(twoPlaneCwd, { recursive: true, force: true });
  // RPC answers pi's get_commands with pi's own `source` vocabulary over the SAME plane, and a command a
  // pi package registers is listed with invocation "unsupported" because pi dispatches it inside pi's CLI.
  const commandsRun = await runScript(CLI, ["--store", store, "--cwd", cwd, "--faux", fauxReply, "--mode", "rpc"],

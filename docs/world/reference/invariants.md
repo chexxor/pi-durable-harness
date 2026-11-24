@@ -24,7 +24,7 @@ prints the same counts beside the tree its own verdict names, so the two can be 
 | --- | --- | --- | --- | --- |
 | storage_opener | One storage opener, and it sits in the two files the rule names, so no run gains a store of its own. | opener calls=2 in 2 file(s) (src/core.mjs, src/readapi.mjs), opener imports=2, harness opens=2 | 6 | kept |
 | mutation_line | One mutation line, `writerSubmit` in `src/tui/writer.mjs`, so every committed turn walks the same write path. | definitions=1 (src/tui/writer.mjs:85), call sites=3 in 3 file(s) | 4 | kept |
-| ownership_sites | The ownership claim, release and close, in `cli.mjs`' main try and finally, so a thrown run still releases the store. | claims=1, releases=1, owner reads=1, ownership verbs defined=4 in src/ownership.mjs, main=286..505, release inside finally=yes | 13 | kept |
+| ownership_sites | The ownership claim, release and close, in `cli.mjs`' main try and finally, so a thrown run still releases the store. | claims=1, releases=1, owner reads=1, ownership verbs defined=4 in src/ownership.mjs, main=286..513, release inside finally=yes | 13 | kept |
 | raw_sql | No SQL statement in the source and no sqlite module other than pi-durable's opener, so no write path exists outside the package. | sql statement literals=0, foreign sqlite imports=0 | 0 | kept |
 | pin_unmoved | The pin stays at the tagged release, with no fallback standing in for a verdict about it. | pin sha=dd30101cfc5b ref=v1.5.1 refType=tag fallback=null | 1 | kept |
 | dependencies_added | The declared dependency set equals the pinned set, so the package set this repo proves has not grown. | declared=10 pinned=10 added=0 missing=0 | 2 | kept |
@@ -44,20 +44,20 @@ storage_opener: opener calls=2 in 2 file(s) (src/core.mjs, src/readapi.mjs), ope
   src/readapi.mjs:39
   src/readapi.mjs:46
 mutation_line: definitions=1 (src/tui/writer.mjs:85), call sites=3 in 3 file(s)
-  cli.mjs:651
-  cli.mjs:777
+  cli.mjs:659
+  cli.mjs:785
   src/tui/pidockloop.mjs:172
   src/tui/writer.mjs:85
-ownership_sites: claims=1, releases=1, owner reads=1, ownership verbs defined=4 in src/ownership.mjs, main=286..505, release inside finally=yes
+ownership_sites: claims=1, releases=1, owner reads=1, ownership verbs defined=4 in src/ownership.mjs, main=286..513, release inside finally=yes
   cli.mjs:286
   cli.mjs:297
   cli.mjs:354
-  cli.mjs:500
-  cli.mjs:501
-  cli.mjs:502
-  cli.mjs:503
-  cli.mjs:504
-  cli.mjs:505
+  cli.mjs:508
+  cli.mjs:509
+  cli.mjs:510
+  cli.mjs:511
+  cli.mjs:512
+  cli.mjs:513
   src/ownership.mjs:101
   src/ownership.mjs:120
   src/ownership.mjs:60
