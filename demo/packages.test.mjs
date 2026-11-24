@@ -95,6 +95,11 @@ const FIXTURE_EXTENSION = [
  " pi.on(\"before_provider_request\", (event, ctx) => { const b = (globalThis.__bridge ??= {}); b.providerRequestSecond = { sawPayload: event.payload !== undefined }; });",
  " pi.on(\"after_provider_response\", (event, ctx) => { const b = (globalThis.__bridge ??= {}); b.providerResponse = { type: event.type, statusSeen: event.status ?? null }; });",
  " pi.on(\"session_before_compact\", (event, ctx) => { const b = (globalThis.__bridge ??= {}); b.compact = { reason: event.reason, custom: event.customInstructions ?? null, entries: (event.preparation?.entries ?? []).length }; return { cancel: true }; });",
+ // What the ctx a bridged handler is handed ACTUALLY has on it, recorded by the handler itself. pi's docs tell
+ // an extension to write `ctx.sessionManager.getSessionId()`; the matrix row that refuses it has to say how it
+ // refuses, so the fixture calls the verbs and records what came back - a named refusal, or a member that is
+ // simply not there.
+ " pi.on(\"after_provider_response\", (event, ctx) => { const b = (globalThis.__bridge ??= {}); const sm = ctx.sessionManager; const outcomes = {}; for (const verb of [\"getSessionId\", \"getBranch\", \"getSessionName\"]) { try { outcomes[verb] = typeof sm?.[verb] === \"function\" ? { value: String(sm[verb]()) } : { handed: false, type: typeof sm?.[verb] }; } catch (error) { outcomes[verb] = { threw: String(error?.message ?? error) }; } } b.contextAccessors = { keys: Object.keys(sm ?? {}), outcomes }; });",
  // Two events with no pi-durable hook point, registered on purpose so the inventory has to name them.
  " pi.on(\"session_start\", (event, ctx) => {});",
  " pi.on(\"invented_event_at_this_pin\", (event, ctx) => {});",
@@ -259,6 +264,23 @@ check("docs name every shimmed capability too", doc.includes("shimmed"), doc.sli
  check("pi's event NAME reached the handler while pi's HTTP status stayed absent (nothing was invented)",
   bridged.providerResponse !== undefined && bridged.providerResponse.statusSeen === null,
   JSON.stringify(bridged.providerResponse));
+ // THE SHAPE of a refusal, measured from the handler's own call. `sessionManager.getSessionId` is the verb a
+ // real package on this machine calls (`@woksin/pi-context-budget`, which printed
+ // `TypeError: Cannot read properties of undefined (reading 'getSessionId')` twice per bridged tool call at
+ // HEAD); the row that refuses it names pi's verbs, and src/packages/adapter.mjs hands exactly those names.
+ const accessors = bridged.contextAccessors ?? {};
+ const refusedVerbs = (capabilityMatrix("unsupported").find((row) => row.names.includes("sessionManager"))?.names ?? [])
+  .filter((name) => name.startsWith("sessionManager.")).map((name) => name.slice("sessionManager.".length)).sort();
+ check("a bridged handler is handed a named refusal for EXACTLY the sessionManager verbs the matrix row names (no more, no fewer)",
+  accessors.keys !== undefined && [...accessors.keys].sort().join(",") === refusedVerbs.join(","),
+  `handed=${[...(accessors.keys ?? [])].sort().join(",") || "-"} row names=${refusedVerbs.join(",")}`);
+ check("the pi accessor a real package calls throws a message that NAMES the verb instead of reporting a missing member",
+  String(accessors.outcomes?.getSessionId?.threw ?? "").includes("sessionManager.getSessionId") &&
+  !String(accessors.outcomes?.getSessionId?.threw ?? "").includes("Cannot read properties of undefined"),
+  JSON.stringify(accessors.outcomes?.getSessionId ?? null));
+ check("a sessionManager verb the row does NOT name is not handed out at all (an unnamed hole stays an unnamed hole)",
+  accessors.outcomes?.getSessionName?.handed === false && accessors.outcomes?.getSessionName?.type === "undefined",
+  JSON.stringify(accessors.outcomes?.getSessionName ?? null));
  // pi's before_provider_request chain is INSTALLED (src/packages/adapter.mjs builds the hook) but the
  // pinned pi-ai faux provider, which every offline demo answers with, never reaches pi-durable's
  // beforeProviderRequest call site - pi-durable fires beforeRequest there instead. Recorded rather than

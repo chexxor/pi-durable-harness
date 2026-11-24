@@ -24,6 +24,7 @@ import { defineExtension, defineTool, hook, section, wrapTool } from "@earendil-
 import { ToolTask, GenerationTask, CompactionTask } from "@earendil-works/pi-durable";
 import { formatSkillsForPrompt } from "@earendil-works/pi-coding-agent";
 import { join } from "node:path";
+import { capabilityMatrix } from "./matrix.mjs";
 
 /**
  * pi's event names that have a pi-durable hook point, and the shape translation both sides want.
@@ -383,6 +384,20 @@ function bridgePassthrough(event, handlers, inventory) {
 	};
 }
 
+/**
+ * The verbs the compatibility matrix NAMES as unsupported for a pi handler's context, read FROM that row.
+ *
+ * One source on purpose: the verbs a handler is refused and the verbs `docs/world/reference/package-support.md`
+ * claims to refuse are the same list, and `demo/packages.test.mjs` compares the keys a handler actually sees
+ * against the row so the two cannot drift apart.
+ */
+const PI_CONTEXT_REFUSALS = (() => {
+	const row = capabilityMatrix().find((entry) => (entry.names ?? []).includes("sessionManager"));
+	return (row?.names ?? [])
+		.filter((name) => typeof name === "string" && name.startsWith("sessionManager."))
+		.map((name) => [name.slice("sessionManager.".length), name]);
+})();
+
 function piHandlerContext(api) {
 	// @temp: the ctx a pi handler is handed. pi's `ExtensionContext` is built by a runner this harness
 	// @temp: never binds (pi's loader comment: "Shared runtime - actions are throwing stubs until
@@ -390,7 +405,26 @@ function piHandlerContext(api) {
 	// @temp: inside a pi-durable hook blocks the call, which is the loud outcome the compatibility
 	// @temp: contract wants: an extension that needs pi's own session must fail visibly, not read as
 	// @temp: an extension that works on a thinner object than it was written against.
-	return { cwd: api.env?.cwd, runtime: api.registry };
+	//
+	// HOW it fails is what changed. MEASURED at HEAD, with the real `@woksin/pi-context-budget` loaded: every
+	// bridged tool call printed
+	//   context-budget: event log unavailable: TypeError: Cannot read properties of undefined (reading 'getSessionId')
+	// twice - the package's own catch reporting that THIS object had no `sessionManager` member at all. A
+	// missing member is not a refusal this harness made, it is the shape of an unnamed hole, and it reads the
+	// same as a bug in the package. pi's own loader does not leave its action verbs missing: it assigns every
+	// one of them the same stub (`dist/core/extensions/loader.js`, `createExtensionRuntime`: `const notInitialized
+	// = () => { throw new Error("Extension runtime not initialized. ...") }`). The same pattern is the honest
+	// one here: a named verb throws a message that NAMES the verb, so a handler's own report says which pi
+	// accessor this harness does not take rather than which property it failed to find on an unnamed object.
+	// What this does NOT do is answer the verb: pi-durable has no pi session to name, and inventing a session
+	// id would claim an identity this run never had.
+	const sessionManager = {};
+	for (const [verb, name] of PI_CONTEXT_REFUSALS) {
+		sessionManager[verb] = () => {
+			throw new Error(`Extension action "${name}" is not available: the extension runtime is not initialized (this harness binds no pi ExtensionRunner; the row in src/packages/matrix.mjs names it "unsupported").`);
+		};
+	}
+	return { cwd: api.env?.cwd, runtime: api.registry, ...(Object.keys(sessionManager).length ? { sessionManager } : {}) };
 }
 
 /**
