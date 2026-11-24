@@ -94,7 +94,17 @@ function splitPaintedRows(bytes) {
  * terminal's paint the same way it reads every other paint in this repo.
  */
 async function driveTerminal(argv, feeds, capture) {
- const args = [join(ROOT, "scripts", "ptydrive.mjs"), "--capture", capture, "--timeout", "45", "--after", "2", "--gap", "0.9", "--quiet", "--json"];
+ const args = [join(ROOT, "scripts", "ptydrive.mjs"), "--capture", capture, "--timeout", "45", "--after", "2", "--gap", "0.9",
+  // The child's OWN readiness signals, not a clock: type the first keystroke only after the run printed its
+  // 'plane:' inventory line, and every later one only after the child finished a repaint (scripts/ptydrive.mjs
+  // gates on pi-tui's own end-of-frame marker by default); --gate-max bounds both so a run is never left
+  // untyped. MEASURED: on the updated host (kernel 7.3.4-300.fc45) the fixed schedule lost the typed bytes on
+  // ~1/3 of runs, which is what made this demo flaky.
+  "--ready", "plane:", "--gate-max", "20", "--echo", "1", "--quiet", "--json"];
+ // --echo 1 asks for the child's OWN receipt on the FIRST keystroke (its text back in the paint within 5s,
+ // or the helper types it once more): measured, a prompt typed 0.13s after the child's first frame left no
+ // echo and never reached the store, while the same prompt ~1s later was admitted - the exact loss that made
+ // this demo flaky. Only the first keystroke is receipted; a scrolled view has no echo to show.
  for (const hex of feeds) args.push("--feed-hex", hex);
  args.push("--", ...argv);
  const helper = spawn("node", args, { cwd: ROOT, stdio: ["pipe", "pipe", "pipe"] });

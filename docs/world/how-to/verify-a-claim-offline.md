@@ -3,7 +3,7 @@
 Kind: how-to. One task: re-check one claim page in `docs/world/claims/` and then re-check the whole set.
 A claim page is a finding, not a fix, so "verified" here means the finding still answers.
 
-Measured at tree `23c249ea0de0e39c9d5ccb7bbd18e950cab48af7`, pin `v1.5.1`
+Measured at tree `65e86f8a67a6c3a1b85d2e2956074c362fbf9014`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`). Every output block below is copied from a run on this
 machine at that tree, so re-run the commands rather than copying the numbers. Any file count quoted below
 is the landing index's.
@@ -26,7 +26,7 @@ state: open
 claim: The inventory line prints settings=0 and unmappedSettings=0 while pi's settings for this directory exist.
 command: node cli.mjs --store .tmp/claims/inv.sqlite --cwd .tmp/claims --faux hi -p hi; node scripts/diagnose-context-budget.mjs | head -1; grep -n 'const count = ' cli.mjs; grep -n 'settingsUnmapped:' src/agentplane.mjs
 exit: 0
-tree: 23c249ea0de0e39c9d5ccb7bbd18e950cab48af7
+tree: 65e86f8a67a6c3a1b85d2e2956074c362fbf9014
 pin: dd30101cfc5b0609411dd80b6f93adbc14db14cf
 output:
   settings=0 unmappedSettings=0
@@ -43,12 +43,12 @@ closes it, so a closed page still carries the command that proves the close.
 ## Check that the tree and the pin still resolve
 
 ```bash
-git rev-parse --verify 23c249ea0de0e39c9d5ccb7bbd18e950cab48af7
+git rev-parse --verify 65e86f8a67a6c3a1b85d2e2956074c362fbf9014
 git rev-parse --verify dd30101cfc5b0609411dd80b6f93adbc14db14cf
 ```
 
 ```text
-23c249ea0de0e39c9d5ccb7bbd18e950cab48af7
+65e86f8a67a6c3a1b85d2e2956074c362fbf9014
 dd30101cfc5b0609411dd80b6f93adbc14db14cf
 ```
 
@@ -98,16 +98,16 @@ node scripts/audit-doc-claims.mjs
 The run answers one line per page, then a tally, one closure-certificate line, and a verdict:
 
 ```text
-claim config-faux-takes-one-value answers as quoted (area configuration, tree 23c249ea0de0, pin dd30101cfc5b)
-claim config-settings-inventory-counts-nothing answers as quoted (area configuration, tree 23c249ea0de0, pin dd30101cfc5b)
-claim edge-conversation-id-refusal-names-the-other-flag answers as quoted (area edge, tree 23c249ea0de0, pin dd30101cfc5b)
-claim edge-cwd-must-exist answers as quoted (area edge, tree 23c249ea0de0, pin dd30101cfc5b)
-claim edge-faux-swallows-print-flag answers as quoted (area edge, tree 23c249ea0de0, pin dd30101cfc5b)
-claim edge-store-swallows-next-flag answers as quoted (area edge, tree 23c249ea0de0, pin dd30101cfc5b)
-claim features-no-cli-way-to-inspect-a-store answers as quoted (area features, tree 23c249ea0de0, pin dd30101cfc5b)
-claim features-provenance-audit-double-counts answers as quoted (area features, tree 23c249ea0de0, pin dd30101cfc5b)
-claim install-dependencies-not-vendored answers as quoted (area install, tree 23c249ea0de0, pin dd30101cfc5b)
-claim install-node-floor-undocumented answers as quoted (area install, tree 23c249ea0de0, pin dd30101cfc5b)
+claim config-faux-takes-one-value answers as quoted (area configuration, tree 65e86f8a67a6, pin dd30101cfc5b)
+claim config-settings-inventory-counts-nothing answers as quoted (area configuration, tree 65e86f8a67a6, pin dd30101cfc5b)
+claim edge-conversation-id-refusal-names-the-other-flag answers as quoted (area edge, tree 65e86f8a67a6, pin dd30101cfc5b)
+claim edge-cwd-must-exist answers as quoted (area edge, tree 65e86f8a67a6, pin dd30101cfc5b)
+claim edge-faux-swallows-print-flag answers as quoted (area edge, tree 65e86f8a67a6, pin dd30101cfc5b)
+claim edge-store-swallows-next-flag answers as quoted (area edge, tree 65e86f8a67a6, pin dd30101cfc5b)
+claim features-no-cli-way-to-inspect-a-store answers as quoted (area features, tree 65e86f8a67a6, pin dd30101cfc5b)
+claim features-provenance-audit-double-counts answers as quoted (area features, tree 65e86f8a67a6, pin dd30101cfc5b)
+claim install-dependencies-not-vendored answers as quoted (area install, tree 65e86f8a67a6, pin dd30101cfc5b)
+claim install-node-floor-undocumented answers as quoted (area install, tree 65e86f8a67a6, pin dd30101cfc5b)
 claims checked=10 pass=10 fail=0 areas=configuration=2 edge=4 features=2 install=2 (pages under docs/world/claims=10)
 closure certificates checked=1 resolved=1 unresolved=0
 DOC-CLAIM AUDIT PASS: every claim page under docs/world/claims re-answers with the output it quotes, at a tree and pin that resolve, and no page on the docs surface states what a claim says is missing
@@ -135,16 +135,16 @@ resolves, and the ten lines after it name each claim's `absent` regex; those ten
 writing one of them on this page is exactly the miss the gate looks for. The rest reads, verbatim:
 
 ```text
-claim config-faux-takes-one-value answers as quoted (area configuration, state open, tree 23c249ea0de0, pin dd30101cfc5b)
-claim config-settings-inventory-counts-nothing answers as quoted (area configuration, state open, tree 23c249ea0de0, pin dd30101cfc5b)
-claim edge-conversation-id-refusal-names-the-other-flag answers as quoted (area edge, state open, tree 23c249ea0de0, pin dd30101cfc5b)
-claim edge-cwd-must-exist answers as quoted (area edge, state open, tree 23c249ea0de0, pin dd30101cfc5b)
-claim edge-faux-swallows-print-flag answers as quoted (area edge, state open, tree 23c249ea0de0, pin dd30101cfc5b)
-claim edge-store-swallows-next-flag answers as quoted (area edge, state open, tree 23c249ea0de0, pin dd30101cfc5b)
-claim features-no-cli-way-to-inspect-a-store answers as quoted (area features, state open, tree 23c249ea0de0, pin dd30101cfc5b)
-claim features-provenance-audit-double-counts answers as quoted (area features, state fixed, tree 23c249ea0de0, pin dd30101cfc5b)
-claim install-dependencies-not-vendored answers as quoted (area install, state open, tree 23c249ea0de0, pin dd30101cfc5b)
-claim install-node-floor-undocumented answers as quoted (area install, state open, tree 23c249ea0de0, pin dd30101cfc5b)
+claim config-faux-takes-one-value answers as quoted (area configuration, state open, tree 65e86f8a67a6, pin dd30101cfc5b)
+claim config-settings-inventory-counts-nothing answers as quoted (area configuration, state open, tree 65e86f8a67a6, pin dd30101cfc5b)
+claim edge-conversation-id-refusal-names-the-other-flag answers as quoted (area edge, state open, tree 65e86f8a67a6, pin dd30101cfc5b)
+claim edge-cwd-must-exist answers as quoted (area edge, state open, tree 65e86f8a67a6, pin dd30101cfc5b)
+claim edge-faux-swallows-print-flag answers as quoted (area edge, state open, tree 65e86f8a67a6, pin dd30101cfc5b)
+claim edge-store-swallows-next-flag answers as quoted (area edge, state open, tree 65e86f8a67a6, pin dd30101cfc5b)
+claim features-no-cli-way-to-inspect-a-store answers as quoted (area features, state open, tree 65e86f8a67a6, pin dd30101cfc5b)
+claim features-provenance-audit-double-counts answers as quoted (area features, state fixed, tree 65e86f8a67a6, pin dd30101cfc5b)
+claim install-dependencies-not-vendored answers as quoted (area install, state open, tree 65e86f8a67a6, pin dd30101cfc5b)
+claim install-node-floor-undocumented answers as quoted (area install, state open, tree 65e86f8a67a6, pin dd30101cfc5b)
 closure certificate features-provenance-audit-double-counts names checkpoint-claims-current, a tag that resolves to b2a6792f31d3
 claims checked=10 current=10 stale=0 areas=configuration=2 edge=4 features=2 install=2 states=fixed=1 open=9
 generated pages checked=4 in sync=4 drift=0
@@ -179,7 +179,7 @@ ownership_sites: claims=1, releases=1, owner reads=1, ownership verbs defined=4 
 raw_sql: sql statement literals=0, foreign sqlite imports=0
 pin_unmoved: pin sha=dd30101cfc5b ref=v1.5.1 refType=tag fallback=null
 dependencies_added: declared=10 pinned=10 added=0 missing=0
-INVARIANTS AUDIT PASS: 6/6 rules kept on 31 tracked .mjs at tree 23c249ea0de0e39c9d5ccb7bbd18e950cab48af7 - one storage opener in the two files it names, one mutation line, the ownership claim released in cli.mjs' main finally, no raw SQL, the pin unmoved, no dependency added
+INVARIANTS AUDIT PASS: 6/6 rules kept on 31 tracked .mjs at tree 65e86f8a67a6c3a1b85d2e2956074c362fbf9014 - one storage opener in the two files it names, one mutation line, the ownership claim released in cli.mjs' main finally, no raw SQL, the pin unmoved, no dependency added
 ```
 
 One counted line per rule, and the verdict names the tree it ran on. What falsifies it: a second storage
@@ -230,7 +230,7 @@ cannot pass on whatever upstream says today.
 last line counts them:
 
 ```text
-SUITE pass=26 fail=0 demos+audits=26 (tree=23c249ea0de0e39c9d5ccb7bbd18e950cab48af7)
+SUITE pass=26 fail=0 demos+audits=26 (tree=65e86f8a67a6c3a1b85d2e2956074c362fbf9014)
 ```
 
 Read the audit list in `scripts/suite.mjs` before you read that number, because the tally counts the demos

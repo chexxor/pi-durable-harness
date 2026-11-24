@@ -80,7 +80,28 @@ const SCRIPT = [
 // versus the tagged tree's cli.mjs). The tagged tree's own scripts/ptydrive.mjs is NOT used, because this goal
 // grew the helper (`--winsize` sizes the pty so the capture is readable) and the tagged tree predates that.
 function drive(child, runDir) {
- const argv = ["--timeout", "60", "--after", "3", "--gap", "0.7", "--winsize", String(W), String(H)];
+ const argv = ["--timeout", "60", "--after", "3", "--gap", "0.7", "--winsize", String(W), String(H),
+  // The child's OWN readiness signals, not a clock: the first keystroke waits for the run's 'plane:' inventory
+  // line, every later one for the child to finish a repaint (scripts/ptydrive.mjs gates on pi-tui's own
+  // end-of-frame marker by default, and cuts each keystroke's segment at whole frames), --gate-max bounds both.
+  // MEASURED: on the updated host (kernel 7.3.4-300.fc45) the fixed schedule painted 9 frames across 15
+  // keystroke windows and admitted 2 of 7 typed prompts on the tagged run.
+  "--ready", "plane:", "--gate-max", "20", "--echo", "1",
+  // Gate the NEXT keystroke on the PREVIOUS one's EFFECT, so a write cannot outrun the child's paint.
+  // MEASURED (2026-11-24, loaded host, .tmp/ac-render-load.log 28/34): the harness answered everything but the
+  // child painted 75 frame pairs instead of 158, and the frames carrying the /goal refusal had STARTED after the
+  // next keystroke was written, so they were attributed to a later window - the demo read refusalRows=0,
+  // draftRows=0 and row=-1. Each gate names an effect this demo already asserts on: pi's ctrl+end view showing
+  // the fifth prompt (keystroke 7), the sixth prompt on screen (keystroke 8), pi-durable's refusal opener
+  // (keystroke 12). The gate NEVER retypes - the child already has the keystroke - and a gate that is not met
+  // within --paint-max is reported as paintMissed rather than papered over.
+  "--paint", "7:fifth prompt", "--paint", "8:sixth prompt", "--paint", "12:refused:", "--paint-max", "15"];
+ // --echo 1 asks for the child's OWN receipt on the first keystroke: its text must come back in the paint
+ // within 5s or the helper types it once more (measured: a prompt typed 0.13s after the child's first frame
+ // left NO echo and never reached the store; the same prompt ~1s later was admitted). Only the first
+ // keystroke is receipted - MEASURED reason: pi's pageUp-scrolled view and the `/model` command (painted as
+ // pi's `Model:` row, not the typed text) give keystrokes that landed no echo to show, so a wider gate
+ // retypes work the child already did (measured: a duplicated "fifth prompt" row).
  for (const keystroke of SCRIPT) argv.push("--feed-hex", Buffer.from(keystroke, "utf8").toString("hex"));
  argv.push("--capture", join(runDir, "cap"), "--", "node", child, "--store", join(runDir, "store.sqlite"), "--cwd", runDir, "--width", String(W), "--height", String(H), "--faux", "probe");
  return execFileSync("node", [join(ROOT, "scripts", "ptydrive.mjs"), ...argv], { cwd: ROOT, encoding: "utf8", timeout: 120000 });

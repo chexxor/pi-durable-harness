@@ -3,7 +3,7 @@ Claim: --cwd must already exist, and the run reports a filesystem error instead 
 Kind: claim. Area: edge. This page records one measured finding, and
 `scripts/audit-doc-claims.mjs` re-runs its command on every suite run.
 
-Measured at tree `23c249ea0de0e39c9d5ccb7bbd18e950cab48af7`, pin `v1.5.1`
+Measured at tree `65e86f8a67a6c3a1b85d2e2956074c362fbf9014`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`).
 Any file count quoted below is the landing index's, so re-run the command rather than
 remembering it.
@@ -52,7 +52,7 @@ state: open
 claim: A run whose --cwd does not exist answers a raw mkdir error that names neither the flag nor the rule.
 command: node cli.mjs --cwd /no/such/dir -p hi --faux hi
 exit: 1
-tree: 23c249ea0de0e39c9d5ccb7bbd18e950cab48af7
+tree: 65e86f8a67a6c3a1b85d2e2956074c362fbf9014
 pin: dd30101cfc5b0609411dd80b6f93adbc14db14cf
 output:
   EACCES: permission denied, mkdir '/no/such/dir/.pi-harness'

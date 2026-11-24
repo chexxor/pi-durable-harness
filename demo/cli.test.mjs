@@ -57,12 +57,20 @@ function record(condition, claim, evidence = "") {
  * is awaited explicitly - Node's ChildProcess at this version has `once`/`kill`, not `wait()` - and the
  * stdout/stderr listeners are attached before the pipe is written, so the last reply line is in the
  * buffer before the verdict reads it.
+ *
+ * `killWhen` replaces the fixed schedule with the CHILD's own readiness signal, polled every 50ms: the
+ * kill is allowed as soon as the predicate says the run is inside its tool call, and `killAfterMs` then
+ * bounds the wait (the kill still happens at the bound, so a run that never gets there is still killed and
+ * the checks below still report it). MEASURED reason: at a fixed 1800ms the updated host (kernel
+ * 7.3.4-300.fc45) killed the run BEFORE the tool wrote its marker - `marker lines=0`, and the three checks
+ * that read the marker and the settlement all reported the wrong shape - while the same demo passed on the
+ * previous host. The marker file appearing is the fixture's own proof that the call started.
  */
 async function awaitExit(child) {
  return await new Promise((done) => child.once("exit", done));
 }
 
-async function runScript(script, args, { stdin = null, killAfterMs = null } = {}) {
+async function runScript(script, args, { stdin = null, killAfterMs = null, killWhen = null } = {}) {
  const child = spawn("node", [script, ...args], { cwd: ROOT, stdio: ["pipe", "pipe", "pipe"] });
  let stdout = "";
  let stderr = "";
@@ -71,13 +79,19 @@ async function runScript(script, args, { stdin = null, killAfterMs = null } = {}
  if (stdin !== null) child.stdin.write(stdin);
  child.stdin.end();
  let killed = false;
- if (killAfterMs !== null) {
-  const timer = setTimeout(() => {
-   killed = true;
-   child.kill("SIGKILL");
-  }, killAfterMs);
+ if (killAfterMs !== null || killWhen !== null) {
+  const bound = killAfterMs ?? 30000;
+  const started = Date.now();
+  const timer = setInterval(() => {
+   if (child.exitCode !== null) { clearInterval(timer); return; }
+   if ((killWhen ? killWhen() : false) || Date.now() - started >= bound) {
+    killed = true;
+    clearInterval(timer);
+    child.kill("SIGKILL");
+   }
+  }, 50);
   await awaitExit(child);
-  clearTimeout(timer);
+  clearInterval(timer);
  } else {
   await awaitExit(child);
  }
@@ -87,7 +101,6 @@ async function runScript(script, args, { stdin = null, killAfterMs = null } = {}
 async function main() {
  const cwd = mkdtempSync(join(tmpdir(), "dh-cli-"));
  const store = join(cwd, "h.sqlite");
- const marker = join(cwd, "marker.txt");
  const fauxReply = "the answer this CLI run commits";
  // pi's OWN discovery has to find something for the expansion rows to mean anything, so the fixture cwd
  // carries a project prompt template and a project skill in pi's documented layouts (.pi/prompts/*.md and
@@ -201,19 +214,29 @@ async function main() {
  await reopened.harness.close(reopened.context);
 
  // 5) The replay rule, measured from outside: an unsafe tool killed mid-call does NOT run again on reopen,
- // a safe one does. The fixture declares both policies on the same tool body.
- const killRun = await runScript(OPEN, ["--store", store, "--cwd", cwd, "--marker", marker, "--probe", "unsafe",
-  "--faux", "call the probe", "call the probe"], { killAfterMs: 1800 });
+ // a safe one does. The fixture declares both policies on the same tool body. Each policy gets its OWN
+ // marker file, because the readiness signal for the kill is "this run's tool call started" - a shared file
+ // would already exist when the second run spawns and the kill would land before its call began.
+ const markerUnsafe = join(cwd, "marker-unsafe.txt");
+ const markerSafe = join(cwd, "marker-safe.txt");
+ // The readiness signal is the fixture's OWN marker LINE, not the file's existence: the tool appends
+ // `ran pid=<pid>` and then sits in its phase, and a file that exists but holds no line yet means the append
+ // had not finished, which is what made a kill-on-existence land before the effect (marker lines=0).
+ const markerStarted = (path) => {
+  try { return readFileSync(path, "utf8").includes("ran pid="); } catch { return false; }
+ };
+ const killRun = await runScript(OPEN, ["--store", store, "--cwd", cwd, "--marker", markerUnsafe, "--probe", "unsafe",
+  "--faux", "call the probe", "call the probe"], { killWhen: () => markerStarted(markerUnsafe), killAfterMs: 30000 });
  record(killRun.killed && killRun.exit !== 0,
   "the unsafe run was killed inside its tool call", `exit=${killRun.exit} signal=${killRun.stderr.includes("SIGKILL") ? "SIGKILL" : "?"}`);
  const markerAfterKill = () => {
-  try { return readFileSync(marker, "utf8").split("\n").filter((l) => l.trim()).length; } catch { return 0; }
+  try { return readFileSync(markerUnsafe, "utf8").split("\n").filter((l) => l.trim()).length; } catch { return 0; }
  };
  const linesAfterKill = markerAfterKill();
  record(linesAfterKill === 1,
   "the dead process' side effect is on disk exactly once before the reopen",
   `marker lines=${linesAfterKill}`);
- const reopenUnsafe = await runScript(OPEN, ["--store", store, "--cwd", cwd, "--marker", marker, "--probe", "unsafe"]);
+ const reopenUnsafe = await runScript(OPEN, ["--store", store, "--cwd", cwd, "--marker", markerUnsafe, "--probe", "unsafe"]);
  const reopenReport = (() => { try { return JSON.parse(reopenUnsafe.stdout); } catch { return null; } })();
  record(reopenReport !== null && reopenReport.invocation === "unsafe",
   "the reopen reports its own shape", `invocation=${reopenReport?.invocation}`);
@@ -229,15 +252,18 @@ async function main() {
  record(JSON.stringify(reopenReport?.toolResults ?? []).match(/interrupt|abandon/i) !== null,
   "the settlement names pi-durable's own word for the cut-off call",
   `codes=${JSON.stringify((reopenReport?.toolResults ?? []).map((t) => t.codes))}`);
- const safeKill = await runScript(OPEN, ["--store", store, "--cwd", cwd, "--marker", marker, "--probe", "safe",
-  "--faux", "call the probe", "call it safely"], { killAfterMs: 1800 });
+ const safeKill = await runScript(OPEN, ["--store", store, "--cwd", cwd, "--marker", markerSafe, "--probe", "safe",
+  "--faux", "call the probe", "call it safely"], { killWhen: () => markerStarted(markerSafe), killAfterMs: 30000 });
  record(safeKill.killed, "the safe-policy run was killed inside its call too", `exit=${safeKill.exit}`);
- const linesBeforeSafeReopen = markerAfterKill();
- const reopenSafe = await runScript(OPEN, ["--store", store, "--cwd", cwd, "--marker", marker, "--probe", "safe"]);
+ const markerSafeLines = () => {
+  try { return readFileSync(markerSafe, "utf8").split("\n").filter((l) => l.trim()).length; } catch { return 0; }
+ };
+ const linesBeforeSafeReopen = markerSafeLines();
+ const reopenSafe = await runScript(OPEN, ["--store", store, "--cwd", cwd, "--marker", markerSafe, "--probe", "safe"]);
  const safeReport = (() => { try { return JSON.parse(reopenSafe.stdout); } catch { return null; } })();
- record(markerAfterKill() > linesBeforeSafeReopen,
+ record(markerSafeLines() > linesBeforeSafeReopen,
   "a replay-SAFE tool DID rerun on reopen (marker gained a line): the FIELD decides, not our code",
-  `lines=${linesBeforeSafeReopen} -> ${markerAfterKill()}`);
+  `lines=${linesBeforeSafeReopen} -> ${markerSafeLines()}`);
  record(safeReport?.invocation === "safe",
   "the safe reopen went through the same shared path", `invocation=${safeReport?.invocation}`);
 

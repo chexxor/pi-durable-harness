@@ -178,8 +178,8 @@ load, and the loader errors below say why.
 | @woksin/pi-context-budget @ 0.13.0 | user | extensions x1 | 1 | 0 |
 | awesome-pi-themes @ 1.2.19 | user | themes x1, extensions x1 | 1 | 0 |
 | pi-deepinfra @ 0.1.4 | user | extensions x1 | 1 | 0 |
-| pi-goal-x @ 0.34.1 | user | extensions x1 | 1 | 0 |
-| @woksin/pi-context-budget @ 0.10.0 | project | extensions x1 | 1 | 0 |
+| pi-goal-x @ 0.35.1 | user | extensions x1 | 1 | 0 |
+| @woksin/pi-context-budget @ 0.13.0 | project | extensions x1 | 1 | 0 |
 
 ### Loader failures, named rather than swallowed
 

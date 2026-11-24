@@ -1,6 +1,7 @@
 // demo/attach-writer.mjs - the owning instance used by demo/attach.test.mjs.
 // Provenance: writer/reader pair written for task-10; the ownership rule is in src/ownership.mjs
 // (extracted from ~/Git/Durian-Pi/src/instance.mjs) and the transport in src/attach.mjs.
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { openHarness, prompt, scriptTurn } from "../src/core.mjs";
 import { claimWriter, releaseWriter, touchOwner } from "../src/ownership.mjs";
@@ -17,7 +18,18 @@ function arg(name, fallback = null) {
 
 const store = arg("store");
 const cwd = arg("cwd");
-const holdMs = Number(arg("hold", "5000"));
+// Two hold modes, and the difference is measured (2026-11-24), not stylistic. A fixed clock hold
+// expires while the caller is still busy: on a loaded host the claim poll plus the refused second
+// writer consumed 12.35s of a 9000ms hold, so the owner settled, released and exited BEFORE the
+// attached reader started, and the reader answered "no owner claimed the store" (no lock on disk).
+//   --hold-file PATH  hold until PATH appears, until a stop signal, or until the --hold-max ceiling;
+//                     the marker is the signal the caller drives, the ceiling is a runaway guard.
+//   --hold N          hold N milliseconds (0 = do not hold). Only for a caller that WAITS for this
+//                     process to exit and never races it, because a clock cannot be a readiness rule.
+// Whichever mode is used, this process reports WHY the holding stopped (see holdEnded/holdExpired).
+const holdMs = arg("hold") === null ? null : Number(arg("hold"));
+const holdFile = arg("hold-file");
+const holdCeilingSec = Number(arg("hold-max", "120"));
 
 if (!store || !cwd) {
 	console.error("attach-writer needs --store and --cwd");
@@ -56,8 +68,23 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 }
 
 const heartbeat = setInterval(() => touchOwner(store), 1000);
-await new Promise((r) => setTimeout(r, holdMs));
+let holdEndedBy = null;
+if (holdFile !== null) {
+	const began = Date.now();
+	while (holdEndedBy === null) {
+		if (existsSync(holdFile)) holdEndedBy = "marker";
+		else if (Date.now() - began >= holdCeilingSec * 1000) holdEndedBy = "ceiling";
+		else await new Promise((r) => setTimeout(r, 100));
+	}
+} else {
+	await new Promise((r) => setTimeout(r, holdMs ?? 5000));
+}
 clearInterval(heartbeat);
+// Say WHY the holding stopped. "Stopped on the caller's marker" and "stopped because a clock ran out
+// while the caller was still working" look identical from the outside, and the second one is a defect:
+// silence here is what made the fixed hold invisible until it broke a demo.
+if (holdEndedBy === "ceiling") console.log(JSON.stringify({ holdExpired: true, ceilingSeconds: holdCeilingSec, marker: holdFile }));
+else if (holdEndedBy !== null) console.log(JSON.stringify({ holdEnded: { by: holdEndedBy, marker: holdFile } }));
 // Attached prompts are this process's work: it waits for pi-durable's answer before it closes, so
 // an attached reader that queued an input and left still finds the run it started settled.
 const settled = await settleInvocation(parts);

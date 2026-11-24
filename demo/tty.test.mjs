@@ -51,7 +51,7 @@ proc = subprocess.Popen(argv, stdin=slave, stdout=slave, stderr=slave, preexec_f
 os.close(slave)
 out = b""; sent = 0; t0 = time.time(); firstPaint = None; readyAt = None; feedAt = []
 # Feed the keystrokes, reading whatever the child paints, and stop as soon as the child leaves.
-while time.time() - t0 < 20:
+while time.time() - t0 < 60:
   try:
     if select.select([master], [], [], 0.2)[0]:
       chunk = os.read(master, 65536)
@@ -68,7 +68,10 @@ while time.time() - t0 < 20:
   # measured firstPaint=0.08-0.15s while 'plane:' appears at 1.03-1.56s. Gating on the startup marker
   # string 'pi-durable session' measured readyAt=null in 2/2 runs (pi's theme colours split the bytes),
   # so it is not a signal either. If the line never appears (a child that prints no inventory), fall
-  # back to the time schedule after 6s so the run still gets typed and the demo still reports.
+  # back to the time schedule after 20s so the run still gets typed and the demo still reports. MEASURED
+  # reason the bound is 20s and not 6s: on the updated host (kernel 7.3.4-300.fc45) under suite load the
+  # the 'npm run cli' child printed its 'plane:' line at 13.4s, so a 6s bound typed the keystrokes at 6.0s,
+  # before the run could take them - typed=false, 3 checks failed.
   # A HUMAN types a line, reads the answer, then types the next one, so the feeds are spaced apart
   # rather than arriving back to back: pi repaints its window BETWEEN keystrokes (pi-durable's
   # acknowledgement for the first draft is kept in the run's notes log, not painted - see
@@ -76,7 +79,7 @@ while time.time() - t0 < 20:
   # drain, which leaves nothing to repaint.
   if readyAt is None and b"plane:" in out: readyAt = time.time() - t0
   due = (readyAt + 0.4 + 2.5 * sent) if readyAt is not None else (1.5 + 2.5 * sent)
-  if sent < len(feeds) and (readyAt is not None or time.time() - t0 > 6) and time.time() - t0 > due:
+  if sent < len(feeds) and (readyAt is not None or time.time() - t0 > 20) and time.time() - t0 > due:
     os.write(master, feeds[sent]); feedAt.append(time.time() - t0); sent += 1
   if proc.poll() is not None: break
 # Still alive after the feeds: send the ordinary interrupt, which the child handles by running its

@@ -152,7 +152,12 @@ const SCRIPT = [
 const base = mkdtempSync(join(tmpdir(), "dh-scrollwheel-"));
 const runDir = join(base, "run");
 mkdirSync(runDir, { recursive: true });
-const drive = ["--timeout", "90", "--after", "3", "--gap", "0.9", "--winsize", String(W), String(H)];
+const drive = ["--timeout", "90", "--after", "3", "--gap", "0.9", "--winsize", String(W), String(H),
+ "--ready", "plane:", "--gate-max", "20", "--echo", "1"];
+// --echo 1 asks for the child's OWN receipt on the FIRST keystroke (its text back in the paint within 5s,
+// or the helper types it once more): measured, a prompt typed 0.13s after the child's first frame left no
+// echo and never reached the store, while the same prompt ~1s later was admitted. Only the first keystroke
+// is receipted, because a scrolled view or a command painted as pi's own status row has no echo to show.
 for (const keystroke of SCRIPT) drive.push("--feed-hex", Buffer.from(keystroke, "utf8").toString("hex"));
 drive.push("--capture", join(runDir, "cap"), "--", "node", CLI, "--store", join(runDir, "store.sqlite"), "--cwd", runDir, "--width", String(W), "--height", String(H), "--faux", "probe");
 let log = "";

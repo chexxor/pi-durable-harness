@@ -94,7 +94,16 @@ async function storeUserTexts(storePath) {
  * the same way every other paint claim in this repo reads it.
  */
 async function driveTerminal(argv, feeds, capture) {
- const args = [join(ROOT, "scripts", "ptydrive.mjs"), "--capture", capture, "--timeout", "40", "--after", "1.5", "--gap", "0.6", "--quiet", "--json"];
+ const args = [join(ROOT, "scripts", "ptydrive.mjs"), "--capture", capture, "--timeout", "40", "--after", "1.5", "--gap", "0.6",
+  // The child's OWN readiness signals, not a clock: the first keystroke waits for the run's 'plane:' inventory
+  // line, every later one for the child to finish a repaint (scripts/ptydrive.mjs gates on pi-tui's own
+  // end-of-frame marker by default); --gate-max 20 bounds both. MEASURED: under suite load that line can land
+  // at 13s, so a short bound types the keystrokes before the run can take them.
+  "--ready", "plane:", "--gate-max", "20", "--echo", "1", "--quiet", "--json"];
+ // --echo 1 asks for the child's OWN receipt on the FIRST keystroke (its text back in the paint within 5s,
+ // or the helper types it once more): measured, a prompt typed 0.13s after the child's first frame left no
+ // echo and never reached the store, while the same prompt ~1s later was admitted. Only the first keystroke
+ // is receipted, because a scrolled view or a command painted as pi's own status row has no echo to show.
  for (const hex of feeds) args.push("--feed-hex", hex);
  args.push("--", ...argv);
  const helper = spawn("node", args, { cwd: ROOT, stdio: ["pipe", "pipe", "pipe"] });
@@ -274,7 +283,15 @@ async function main() {
 
  // 8) the exit keys run the ORDINARY cleanup, which releases ownership.
  const ctrlDRun = await piDockLoop({ parts, ui, size: () => ({ columns: WIDTH, rows: TALL }), context: BACKGROUND_CONTEXT, keystrokes: true, reader: () => ["\u0004"], report: (line) => process.stderr.write(`${line}\n`) });
- const ctrlCRun = await piDockLoop({ parts, ui, size: () => ({ columns: WIDTH, rows: TALL }), context: BACKGROUND_CONTEXT, keystrokes: true, reader: () => ["\u0003", "\u0003"], report: (line) => process.stderr.write(`${line}\n`) });
+ // MEASURED delivery, MEASURED reason. pi's rule is a 500 ms WINDOW (`now - lastSigintTime < 500`), so the two
+ // taps have to arrive inside it. Delivered as two separate chunks, the harness's own loop runs a drain and a
+ // paint BETWEEN them, and that gap measured 41 ms idle, 243 ms under six busy loops pinned to the same cores,
+ // and OVER 500 ms in the suite run that failed this check (`clears=[[ctrl+c],[ctrl+c]] quits=[ctrl+d,null]`) -
+ // the check was then measuring the machine, not pi's rule. pi-tui's OWN terminal splits batched input into
+ // individual sequences (dist/terminal.js `setupStdinBuffer`: "split batched input into individual sequences"),
+ // so a fast double-tap reaches the editor as two handleInput calls with no repaint between them; the loop's
+ // split path (keystrokes:false, one chunk of two bytes) is that shape. The assertion below is unchanged.
+ const ctrlCRun = await piDockLoop({ parts, ui, size: () => ({ columns: WIDTH, rows: TALL }), context: BACKGROUND_CONTEXT, keystrokes: false, reader: () => ["\u0003\u0003"], report: (line) => process.stderr.write(`${line}\n`) });
  record(ctrlDRun.quit === "ctrl+d" && ctrlCRun.quit === "ctrl+c" && ctrlCRun.clears.length === 1 && ctrlDRun.submitted === 0 && ctrlCRun.submitted === 0,
   "pi's OWN double-tap rule (handleCtrlC, interactive-mode.js:3594): the FIRST Ctrl+C (app.clear) clears the draft through pi's clearEditor and keeps typing alive, only the SECOND inside 500 ms leaves; Ctrl+D on an empty draft leaves, and neither commits input",
   `quits=${JSON.stringify([ctrlDRun.quit, ctrlCRun.quit])} clears=${JSON.stringify(ctrlCRun.clears)} submitted=${JSON.stringify([ctrlDRun.submitted, ctrlCRun.submitted])}`);

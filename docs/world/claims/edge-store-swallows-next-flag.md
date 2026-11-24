@@ -3,7 +3,7 @@ Claim: a value-taking flag swallows the next flag, so a store path can eat a ver
 Kind: claim. Area: edge. This page records one measured finding, and
 `scripts/audit-doc-claims.mjs` re-runs its command on every suite run.
 
-Measured at tree `23c249ea0de0e39c9d5ccb7bbd18e950cab48af7`, pin `v1.5.1`
+Measured at tree `65e86f8a67a6c3a1b85d2e2956074c362fbf9014`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`).
 Any file count quoted below is the landing index's, so re-run the command rather than
 remembering it.
@@ -48,7 +48,7 @@ state: open
 claim: A --store with no value takes the next flag as its path, so the run writes a store named --mode and exits 0.
 command: mkdir -p .tmp/claims/swallow && cd .tmp/claims/swallow && node ../../../cli.mjs --cwd . --faux one --store --mode json -p hi; ls
 exit: 0
-tree: 23c249ea0de0e39c9d5ccb7bbd18e950cab48af7
+tree: 65e86f8a67a6c3a1b85d2e2956074c362fbf9014
 pin: dd30101cfc5b0609411dd80b6f93adbc14db14cf
 absent: (file literally named .--mode.|Nothing names the flag that was eaten)
 output:

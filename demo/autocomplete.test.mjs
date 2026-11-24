@@ -127,12 +127,19 @@ record(visible > maxVisible,
 const capture = join(CWD, "run");
 const drive = [
  "--capture", capture, "--timeout", "45", "--after", "3", "--gap", "0.8",
+ // The child's OWN readiness signals, not a clock: the first keystroke waits for the run's 'plane:'
+ // inventory line, every later one for the child to finish a repaint (scripts/ptydrive.mjs gates on pi-tui's
+ // own end-of-frame marker by default); --gate-max 20 bounds both.
  // pi's own Esc cancels the draft at the dock, and this harness keeps a REFUSED-BY-NAME draft in pi's
  // Editor (src/tui/pidockloop.mjs, pi's own rule for a command it could not run: interactive-mode.js:2799
  // `this.editor.setText(text)`), so a human's Esc is what separates the two partial commands here.
  "--keystroke", "/se", "--keystroke", "\\r", "--keystroke", "\\x1b", "--keystroke", "/mo", "--keystroke", "\\r", "--keystroke", "\\x1b", "--keystroke", "/quit\\r",
- "--quiet", "--", "node", CLI, "--store", STORE, "--cwd", CWD, "--width", "78", "--height", "20", "--faux", "probe",
+ "--ready", "plane:", "--gate-max", "20", "--echo", "1", "--quiet", "--", "node", CLI, "--store", STORE, "--cwd", CWD, "--width", "78", "--height", "20", "--faux", "probe",
 ];
+// --echo 1 asks for the child's OWN receipt on the FIRST keystroke (its text back in the paint within 5s, or
+// the helper types it once more): measured, a keystroke typed 0.13s after the child's first frame left no echo
+// and never reached the store, while the same text ~1s later was admitted. Here the first keystroke is the
+// three-byte "/se", below the helper's four-byte receipt floor, so the gate stands ready without guessing.
 let painted = "";
 try {
  execFileSync("node", [join(ROOT, "scripts", "ptydrive.mjs"), ...drive], { cwd: ROOT, encoding: "utf8", timeout: 120000 });

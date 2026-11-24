@@ -182,8 +182,28 @@ const FEEDS = [
  ["bottom", "1b5b313b3546", ["tui.altScreen.bottom"]],
  ["previousPrompt", "1b5b313b3541", ["tui.altScreen.previousPrompt"]],
 ];
-const TYPED = ["first prompt alpha", "\\r", "second prompt beta", "\\r", "third prompt gamma", "\\r"];
-const drive = ["--timeout", "90", "--after", "3", "--gap", "0.9", "--winsize", "70", "30"];
+const TYPED = ["first prompt alpha", "\\r", "second prompt beta", "\\r", "third prompt gamma", "\\r",
+ "fourth prompt delta", "\\r", "fifth prompt epsilon", "\\r"];
+// WHY FIVE PROMPTS, MEASURED. The scroll predicates below ask whether a feed's OWN frame shows pi's header row
+// (the DOCUMENT TOP) or pi's newest prompt row (the CONTENT END), so they only discriminate when the document
+// is TALLER than the 30-row screen. Measured at this pin on the updated host (kernel 7.3.4-300.fc45), with the
+// keystrokes actually landing (the readiness gate below): at THREE prompts the whole document fits the screen,
+// every feed frame then shows BOTH ends (top=1 end=1) and pi's previousPrompt feed repaints NOTHING
+// (rows=1, just the cursor bytes) because there is nothing to scroll - the checks would pass or fail on the
+// fixture's shape, not on pi's scroll rule. At SIX prompts the document runs to about two pages and pi's
+// pageUp then lands BETWEEN the pages on some runs (top=0 end=0 box=1), which is pi's page rule working but
+// not the shape the check names. At FIVE prompts the shape is stable and is the one the checks describe: the
+// fresh view answers keystroke10 with top=0 end=1, pi's pageUp (keystroke11) top=1 end=0, pi's pageDown
+// (keystroke12) top=0 end=1, pi's ctrl+home (keystroke13) top=1 end=0, pi's ctrl+end (keystroke14) top=0
+// end=1 and pi's previousPrompt (keystroke15) top=0 end=1 - exactly two top frames and three end frames.
+const TYPED_WORDS = TYPED.filter((k) => !k.includes("\\r"));
+const END_ROW = TYPED_WORDS[TYPED_WORDS.length - 1];
+const GATE = ["--ready", "plane:", "--gate-max", "20", "--echo", "1"];
+// --echo 1 asks for the child's OWN receipt on the FIRST keystroke (its text back in the paint within 5s,
+// or the helper types it once more): measured, a prompt typed 0.13s after the child's first frame left no
+// echo and never reached the store, while the same prompt ~1s later was admitted. Only the first keystroke
+// is receipted, because a scrolled view or a command painted as pi's own status row has no echo to show.
+const drive = ["--timeout", "90", "--after", "3", "--gap", "0.9", "--winsize", "70", "30", ...GATE];
 for (const keystroke of TYPED) drive.push("--keystroke", keystroke);
 for (const [, hex] of FEEDS) drive.push("--feed-hex", hex);
 drive.push("--keystroke", "/quit\\r", "--", "node", CLI, "--store", STORE, "--cwd", CWD, "--width", "70", "--height", "30", "--faux", "probe");
@@ -218,7 +238,6 @@ function feedRepr(hex) {
  return `b'${bytes.replace("\u001b", "\\x1b")}'`;
 }
 const TOP_ROW = "pi-durable session";
-const END_ROW = "third prompt gamma";
 // Which end of the document each feed's OWN response shows: pi's header row is at the DOCUMENT TOP, pi's
 // newest prompt row is at the CONTENT END. A feed whose response shows the header row but not the newest
 // prompt row left the view at the top; one whose response shows the newest prompt row left it at the end.
@@ -264,7 +283,7 @@ record(topSegments === 2 && endSegments === 3,
 const PI_WORKING = piWorkingDefaultMessage(); // pi's own working word, read off pi's OWN dist (no word typed here)
 const KDIR = mkdtempSync(join(tmpdir(), "dh-ctrlk-"));
 const KSTORE = join(KDIR, "kstore.sqlite");
-const kbDrive = ["--timeout", "90", "--after", "3", "--gap", "0.9", "--winsize", "70", "30", "--keystroke", "keep drop"];
+const kbDrive = ["--timeout", "90", "--after", "3", "--gap", "0.9", "--winsize", "70", "30", ...GATE, "--keystroke", "keep drop"];
 for (let i = 0; i < 5; i += 1) kbDrive.push("--feed-hex", "02");
 kbDrive.push("--feed-hex", "0b", "--keystroke", "\\r");
 kbDrive.push("--keystroke", "draft hello world", "--feed-hex", "01", "--feed-hex", "0b", "--keystroke", "\\r");
