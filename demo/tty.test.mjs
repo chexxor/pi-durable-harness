@@ -34,6 +34,7 @@
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+// (execFileSync is also used below for the ONE committed pty driver, scripts/ptydrive.mjs.)
 import { join } from "node:path";
 import { homedir, tmpdir } from "node:os";
 import { stripTerminalSequences } from "@earendil-works/pi-tui";
@@ -142,6 +143,32 @@ async function inTerminal(argv, feeds) {
   return { exit: parsed.exit, stream: parsed.stream, error: null, firstPaint: parsed.firstPaint, readyAt: parsed.readyAt, feedAt: parsed.feedAt };
  } catch (err2) {
   return { exit: null, stream: "", error: `pty helper answered unparseably: ${String(err2?.message ?? err2)}` };
+ }
+}
+
+// The repo's ONE committed terminal driver, called the way a caller calls it: helper flags, then each
+// keystroke as hex, then the child argv after `--`. The helper's OWN report is what the checks below read:
+// its `--json` line for `exit`/`sent`/`forced`/`readyAt`, and its own `---- <label> (N painted bytes) ----`
+// headers plus the pi-tui-stripped paint printed under each one for WHERE each keystroke's paint landed.
+// Nothing here re-derives the helper's bookkeeping from the bytes.
+async function driveHelper(flags, childArgv, keystrokes) {
+ const argv = [...flags];
+ for (const k of keystrokes) argv.push("--feed-hex", Buffer.from(k, "utf8").toString("hex"));
+ argv.push("--", ...childArgv);
+ try {
+  const out = execFileSync("node", [join(ROOT, "scripts", "ptydrive.mjs"), ...argv], { cwd: ROOT, encoding: "utf8", timeout: 150000 });
+  const lines = out.split("\n").map((l) => l.replace(/\r$/, ""));
+  const jsonAt = lines.reduce((last, l, i) => (l.startsWith("{\"exit\":") ? i : last), -1);
+  const parsed = jsonAt >= 0 ? JSON.parse(lines[jsonAt]) : {};
+  const segments = [];
+  for (const l of jsonAt >= 0 ? lines.slice(0, jsonAt) : lines) {
+   const head = /^---- (.*) \((\d+) painted bytes\) ----$/.exec(l);
+   if (head) { segments.push({ label: head[1], bytes: Number(head[2]), text: [] }); continue; }
+   if (segments.length) segments[segments.length - 1].text.push(l);
+  }
+  return { exit: parsed.exit, sent: parsed.sent, forced: parsed.forced, readyAt: parsed.readyAt, summary: lines.filter((l) => l.startsWith("ptydrive:")).slice(-1)[0] ?? "", segments: segments.map((s) => ({ label: s.label, bytes: s.bytes, plain: s.text.join("\n") })), error: null };
+ } catch (err) {
+  return { exit: null, sent: 0, forced: null, readyAt: null, summary: "", segments: [], error: String(err?.stdout ?? err?.message ?? err).slice(0, 200) };
  }
 }
 
@@ -284,6 +311,55 @@ record(termAcks.length === 0 && termTypedRows.length >= 1,
  record(!rowTerm.stream.includes("screen: pi's chat viewport"),
   "the row surface prints no pi-window summary, so the flag selects a surface rather than decorating one",
   `window=${rowTerm.stream.includes("screen: pi's chat viewport")}`);
+
+ // `--no-frame`, driven through the repo's ONE committed terminal driver, on a REAL harness child that
+ // paints no end-of-frame marker to wait for. WHICH child, and why this one: the row surface brackets its
+ // FIRST frame with pi-tui's synchronized-update pair and then paints plain rows, so the helper's default
+ // per-keystroke repaint gate (every keystroke waits for a FRESH ESC[?2026l) has nothing to wait for after
+ // the first write - MEASURED 2026-11-24 with this same child and these same three keystrokes typed with the
+ // gate LEFT ON (`--gate-max 3`): `forced=2`, the helper's own name for "the gate could not be met, so the
+ // keystroke went out on the schedule anyway". `--no-frame` is the caller saying out loud "this child has no
+ // repaint marker to gate on". What the checks below pin is the helper's OWN receipt, because the defect this
+ // covers is invisible in a transcript: if `--no-frame` stopped turning the gate off, every byte would still
+ // arrive, only LATE and counted as `forced`. The number of pi-tui end-of-frame markers this child painted
+ // in the WHOLE run is printed in the detail, because it is the measured reason the gate cannot be met here.
+ // The run's store and cwd stay in the demo's temp dir, so nothing here touches the repo.
+ const nfStore = join(dir, "noframe.sqlite");
+ const nfKeystrokes = ["no-frame row one\r", "no-frame row two\r", "quit\r"];
+ const nf = await driveHelper(
+  ["--no-frame", "--json", "--ready", "plane:", "--gate-max", "3", "--timeout", "60", "--after", "3", "--gap", "1.2", "--winsize", "70", "20"],
+  ["node", CLI, "--store", nfStore, "--cwd", dir, "--faux", "the no-frame answer", "--row-view"],
+  nfKeystrokes);
+ const nfStartup = nf.segments.filter((s) => s.label.startsWith("startup paint"));
+ const nfSegs = nf.segments.filter((s) => !s.label.startsWith("startup paint"));
+ // The helper's OWN receipt line, printed verbatim, so `--no-frame` is legible in suite output (scripts/suite.mjs
+ // surfaces every `paint gates=` line beside the demo's verdict) rather than only inside this file's checks.
+ console.log(`tty: PTYDRIVE RECEIPT (--no-frame) ${nf.summary.replace(/^ptydrive: /, "")}`);
+ // pi-tui's own stripped text leaves the DECSET marker's tail (`[?2026l`) visible, so the count below is the
+ // child's own marker count as the helper reported its paint, not a regex invented here.
+ const nfFrameMarkers = nf.segments.reduce((sum, s) => sum + (s.plain.match(/\[\?2026l/g) ?? []).length, 0);
+ const nfPainted = (nf.summary.match(/painted bytes=(\d+)/) ?? ["", "?"])[1];
+ const nfAcks = nfSegs.map((s) => [...s.plain.matchAll(/submitted: requestId=(\S+) submissionId=(\d+) status=(\w+)/g)].map((m) => Number(m[2])));
+ const nfAckIds = nfAcks.flat();
+ record(nf.error === null && nf.exit === 0 && nf.sent === nfKeystrokes.length && nf.forced === 0,
+  "scripts/ptydrive.mjs --no-frame types EVERY keystroke of a real harness run that paints no end-of-frame marker, on the caller's schedule rather than through the bounded fallback (`forced` stays 0, so a reader can tell a turned-off gate from a gate that gave up)",
+  `exit=${nf.exit} sent=${nf.sent ?? "?"}/${nfKeystrokes.length} forced=${nf.forced ?? "?"} readyAt=${nf.readyAt ?? "never"} endOfFrameMarkers=${nfFrameMarkers} error=${nf.error ?? "-"} ${nf.summary.slice(-150)}`);
+ record(nfStartup.length === 1 && nfSegs.length === nfKeystrokes.length && nfSegs.every((s) => s.bytes > 0),
+  "with --no-frame the helper still cuts the capture into ONE segment per keystroke (plus the startup paint), and every keystroke's segment holds that keystroke's own paint",
+  `segments=${nf.segments.length} paintedBytesPerSegment=${JSON.stringify(nf.segments.map((s) => s.bytes))} totalPaintedBytes=${nfPainted} endOfFrameMarkers=${nfFrameMarkers}`);
+ record(nfAcks.length === nfKeystrokes.length && nfAcks[0].length === 1 && nfAcks[1].length === 1 && nfAcks[2].length === 0 && nfAckIds[0] < nfAckIds[1],
+  "each typed line's acknowledgement lands in THAT keystroke's segment and in keystroke order, so the per-keystroke cut is the keystroke's own receipt and not an artifact of where a write happened to fall",
+  `acksPerSegment=${JSON.stringify(nfAcks)} startup=${JSON.stringify([...nfStartup[0]?.plain.matchAll(/submissionId=(\d+)/g)].map((m) => Number(m[1])))}`);
+ const nfReopen = await runNode(["--store", nfStore, "--cwd", dir, "-c", "--mode", "json"]);
+ const nfRecords = nfReopen.out.split("\n").flatMap((line) => {
+  try { return [JSON.parse(line)]; } catch { return []; }
+ });
+ const nfUsers = nfRecords.filter((r) => r?.type === "message_end" && r?.message?.role === "user");
+ const nfTyped = nfKeystrokes.slice(0, 2).map((k) => k.replace("\r", "")).map((text) => nfUsers.filter((r) => JSON.stringify(r.message).includes(text)).length);
+ const nfQuit = nfUsers.filter((r) => JSON.stringify(r.message).includes("quit"));
+ record(nfReopen.exit === 0 && nfTyped.length === 2 && nfTyped.every((n) => n === 1) && nfQuit.length === 0,
+  "the keystrokes the helper typed on the schedule became committed input exactly once each on the store that run owned, and the `quit` line ended the session instead of becoming agent input",
+  `typed=${JSON.stringify(nfTyped)} quitRows=${nfQuit.length} userEnds=${nfUsers.length}`);
 
  // The contrast that makes the TTY rule mean something: the SAME command with stdin piped is print
  // (and errors, since no prompt was given) - so `npm run cli` in a terminal and piped in a script

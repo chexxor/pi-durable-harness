@@ -76,6 +76,18 @@ const SCRIPT = [
  "/model faux/faux-1\r", "now the metadata line\r", "\u001b", "/goal keep going\r", "\u001b", "/quit\r",
 ];
 
+// The PAINT GATES this demo asks the helper for, kept as DATA so (a) the check below can name how many gates
+// were ASKED for, and (b) the printed receipt can show how many the child's own paint MET - which is what
+// scripts/suite.mjs surfaces in its per-demo output. A run whose gate was missed is a run whose paint arrived
+// after the next keystroke, i.e. exactly the defect these PARITY predicates would otherwise read as a missing row.
+const PAINT_SPECS = ["7:fifth prompt", "8:sixth prompt", "12:refused:"];
+// Read the helper's OWN receipt line out of the log `drive()` returned: `paint gates=hit/total[ missed=N:TEXT,...]`.
+// Nothing here re-derives hits or misses from the capture; the helper reported them.
+function paintReceipt(log) {
+ const m = /paint gates=(\d+)\/\d+(?: missed=(.*?))? painted bytes=/.exec(log);
+ return m ? `paint gates=${m[1]}/${PAINT_SPECS.length} asked missed=${m[2] ?? "none"}` : "paint gates=not reported";
+}
+
 // The helper is THIS repo's committed tool in BOTH runs; only the code under test differs (this tree's cli.mjs
 // versus the tagged tree's cli.mjs). The tagged tree's own scripts/ptydrive.mjs is NOT used, because this goal
 // grew the helper (`--winsize` sizes the pty so the capture is readable) and the tagged tree predates that.
@@ -95,7 +107,7 @@ function drive(child, runDir) {
   // the fifth prompt (keystroke 7), the sixth prompt on screen (keystroke 8), pi-durable's refusal opener
   // (keystroke 12). The gate NEVER retypes - the child already has the keystroke - and a gate that is not met
   // within --paint-max is reported as paintMissed rather than papered over.
-  "--paint", "7:fifth prompt", "--paint", "8:sixth prompt", "--paint", "12:refused:", "--paint-max", "15"];
+  ...PAINT_SPECS.flatMap((spec) => ["--paint", spec]), "--paint-max", "15"];
  // --echo 1 asks for the child's OWN receipt on the first keystroke: its text must come back in the paint
  // within 5s or the helper types it once more (measured: a prompt typed 0.13s after the child's first frame
  // left NO echo and never reached the store; the same prompt ~1s later was admitted). Only the first
@@ -253,6 +265,12 @@ function readCapture(dir, log) {
 const newTree = readCapture(newDir, newLog);
 const oldTree = readCapture(oldRun, oldLog);
 
+// THE PAINT RECEIPT, printed for BOTH runs before any predicate runs, so a reader (and scripts/suite.mjs,
+// which surfaces it beside the demo's verdict) sees gate hits and misses whether this demo is green or red.
+// Printed with the helper's OWN wording (`paint gates=hit/total`) so scripts/suite.mjs can copy this exact line
+// into its per-demo output instead of re-deriving anything.
+console.log(`  renderparity: PAINT RECEIPT from scripts/ptydrive.mjs - thisTree ${paintReceipt(newLog)} | taggedTree ${paintReceipt(oldLog)}`);
+
 record(newTree.complete && oldTree.complete,
  "both captures were cut into per-keystroke windows EXACTLY (the helper's painted-byte counts sum to the capture bytes), so every frame below is attributed to a keystroke",
  `new windows=${newTree.windows.length} old windows=${oldTree.windows.length}`);
@@ -333,6 +351,9 @@ const HOLDS = [
   (tree) => `ackRows=${tree.frames.reduce((sum, frame) => sum + rowsOf(frame).filter((line) => line.includes("submitted:")).length, 0)}`],
  ["both runs stayed offline and answered every keystroke: pi's faux plane, exit 0, 14 writes",
   (tree) => /child exit=0 keystrokes written=14/.test(tree.log), (tree) => `last=${tree.log.trim().split("\n").slice(-1)[0]}`],
+ ["the helper was ASKED the same paint gates on both runs and REPORTED its own hit count for each (the denominator is the number of `--paint` specs this demo passes, so 0/0 cannot satisfy it)",
+  (tree) => new RegExp(`paint gates=\\d+\\/${PAINT_SPECS.length}(?: missed=| )`).test(tree.log),
+  (tree) => `${paintReceipt(tree.log)} gatesAsked=${PAINT_SPECS.length}`],
  ["both trees admit pi's typed prompts to the store, and NEITHER admits the refused `/goal` draft",
   (tree) => tree.texts.length === 7 && tree.texts[0] === "first prompt alpha" && tree.texts.every((text) => !text.includes("/goal")),
   (tree) => `store=${tree.texts.join("|")}`],
@@ -343,6 +364,18 @@ for (const [label, predicate, detail] of HOLDS) {
  const okOld = predicate(oldTree);
  record(okNew && okOld, `${label} - on BOTH trees`, `${detail(newTree)} ${detail(oldTree)}`);
 }
+
+// MEASURED (2026-11-24, this goal's tree, host load average 7.0, .tmp/defects/D4-renderparity-after-receipt.out):
+// this tree's run met 3/3 asked gates; the TAGGED tree's run met 2/3 and reported `missed=7:fifth prompt` - the
+// frame carrying that prompt had already started before the keystroke was written, which is the paint-bracketing
+// defect this goal's row-view fix removed. So "every gate met" is asserted of the tree this goal lands (a
+// regression here must fail), while the tagged run's miss is REPORTED rather than asserted away: a fixed old
+// tree cannot be changed, and requiring a miss there would fail on a quieter host.
+record(new RegExp(`paint gates=\\d+\\/${PAINT_SPECS.length} `).test(newLog)
+ && !new RegExp(`paint gates=\\d+\\/${PAINT_SPECS.length} missed=`).test(newLog)
+ && PAINT_SPECS.length >= 1,
+ "THIS tree's run met EVERY paint gate the helper was asked for (none counted missed), so no predicate above read paint that arrived after the next keystroke was written",
+ `${paintReceipt(newLog)} gatesAsked=${PAINT_SPECS.length}`);
 
 // The wording did not change, only the ROWING: pi-durable's refusal words, spaces stripped, are identical
 // between the two screens. That is what keeps this goal from quietly re-wording a refusal.
