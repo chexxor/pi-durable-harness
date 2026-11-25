@@ -3,7 +3,7 @@ Claim: the run's inventory line counts zero settings even when the scope files h
 Kind: claim. Area: configuration. This page records one measured finding, and
 `scripts/audit-doc-claims.mjs` re-runs its command on every suite run.
 
-Measured at tree `65e86f8a67a6c3a1b85d2e2956074c362fbf9014`, pin `v1.5.1`
+Measured at tree `79355ea510ba5ac9aa6a35ee088f1f6d403c5383`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`).
 Any file count quoted below is the landing index's, so re-run the command rather than
 remembering it.
@@ -26,14 +26,17 @@ node cli.mjs --store .tmp/claims/inv.sqlite --cwd .tmp/claims --faux hi -p hi; n
 The lines that carry the finding, verbatim:
 
 ```text
-plane: packages=5 (@mjakl/pi-kagi-api,@woksin/pi-context-budget,awesome-pi-themes,pi-deepinfra,pi-goal-x) extensions=5 loaded=5 bridged=5 commands=19 shortcuts=0 templates=0 skills=0 themes=73 contextFiles=0 theme=starry-night settings=0 unmappedSettings=0 skipped=none
+plane: packages=5 (@mjakl/pi-kagi-api@user,@woksin/pi-context-budget@user,awesome-pi-themes@user,pi-deepinfra@user,pi-goal-x@user) extensions=5 loaded=5 bridged=5 commands=19 shortcuts=0 templates=0 skills=0 themes=73 contextFiles=0 theme=starry-night settings=0 unmappedSettings=0 skipped=none
+warning [model]: pi's settings name strata-server/qwen3.8-flash-next-iq3_xxs, but this run did not ask for a real model (realModel): pi-ai's faux plane answers it, and the settings model is NOT substituted silently
+hi
 settings [cwd=/home/chexxor/Git/pi-durable-harness]: compaction.enabled=false defaultModel=qwen3.8-flash-next-iq3_xxs defaultProvider=strata-server theme=starry-night packages=["npm:@woksin/pi-context-budget"]
-  const count = (list) => (Array.isArray(list) ? list.length : 0);
-  settingsUnmapped: mappedSettings.unmapped,
+374:  const count = (list) => (Array.isArray(list) ? list.length : 0);
+181:		settingsUnmapped: mappedSettings.unmapped,
 ```
 
-The first line is one run's inventory, the second names the keys pi resolved for this directory, and the
-last two name the code that produces the zeros.
+Read the lines in order: one run's inventory, its model warning, the scripted answer, the keys
+`scripts/diagnose-context-budget.mjs` names for this directory, and the two source lines, with their line
+numbers, that produce the zeros.
 
 ## What a fix must do
 
@@ -50,7 +53,7 @@ state: open
 claim: The inventory line prints settings=0 and unmappedSettings=0 while pi's settings for this directory exist.
 command: node cli.mjs --store .tmp/claims/inv.sqlite --cwd .tmp/claims --faux hi -p hi; node scripts/diagnose-context-budget.mjs | head -1; grep -n 'const count = ' cli.mjs; grep -n 'settingsUnmapped:' src/agentplane.mjs
 exit: 0
-tree: 65e86f8a67a6c3a1b85d2e2956074c362fbf9014
+tree: 79355ea510ba5ac9aa6a35ee088f1f6d403c5383
 pin: dd30101cfc5b0609411dd80b6f93adbc14db14cf
 absent: (count the things they claim to count|names the keys the run mapped and left unmapped)
 output:

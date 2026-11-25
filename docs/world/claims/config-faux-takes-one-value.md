@@ -3,7 +3,7 @@ Claim: a value-taking flag reads one word, so an unquoted reply loses its tail i
 Kind: claim. Area: configuration. This page records one measured finding, and
 `scripts/audit-doc-claims.mjs` re-runs its command on every suite run.
 
-Measured at tree `65e86f8a67a6c3a1b85d2e2956074c362fbf9014`, pin `v1.5.1`
+Measured at tree `79355ea510ba5ac9aa6a35ee088f1f6d403c5383`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`).
 Any file count quoted below is the landing index's, so re-run the command rather than
 remembering it.
@@ -23,7 +23,7 @@ mkdir -p .tmp/claims && node cli.mjs --store .tmp/claims/faux1.sqlite --cwd .tmp
 The run exits 0 and prints the inventory line, the model warning, and the answer:
 
 ```text
-plane: packages=5 (@mjakl/pi-kagi-api,@woksin/pi-context-budget,awesome-pi-themes,pi-deepinfra,pi-goal-x) extensions=5 loaded=5 bridged=5 commands=19 shortcuts=0 templates=0 skills=0 themes=73 contextFiles=0 theme=starry-night settings=0 unmappedSettings=0 skipped=none
+plane: packages=5 (@mjakl/pi-kagi-api@user,@woksin/pi-context-budget@user,awesome-pi-themes@user,pi-deepinfra@user,pi-goal-x@user) extensions=5 loaded=5 bridged=5 commands=19 shortcuts=0 templates=0 skills=0 themes=73 contextFiles=0 theme=starry-night settings=0 unmappedSettings=0 skipped=none
 warning [model]: pi's settings name strata-server/qwen3.8-flash-next-iq3_xxs, but this run did not ask for a real model (realModel): pi-ai's faux plane answers it, and the settings model is NOT substituted silently
 one
 ```
@@ -46,7 +46,7 @@ state: open
 claim: --faux reads ONE argument, so an unquoted reply loses its tail into the prompt words without a warning.
 command: mkdir -p .tmp/claims && node cli.mjs --store .tmp/claims/faux1.sqlite --cwd .tmp/claims --faux one two -p "hello"
 exit: 0
-tree: 65e86f8a67a6c3a1b85d2e2956074c362fbf9014
+tree: 79355ea510ba5ac9aa6a35ee088f1f6d403c5383
 pin: dd30101cfc5b0609411dd80b6f93adbc14db14cf
 absent: (keeps the reply whole|says which words it took)
 output:

@@ -3,7 +3,7 @@ Claim: --faux with no value swallows -p, so a prompt typed on stdin gets refused
 Kind: claim. Area: edge. This page records one measured finding, and
 `scripts/audit-doc-claims.mjs` re-runs its command on every suite run.
 
-Measured at tree `65e86f8a67a6c3a1b85d2e2956074c362fbf9014`, pin `v1.5.1`
+Measured at tree `79355ea510ba5ac9aa6a35ee088f1f6d403c5383`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`).
 Any file count quoted below is the landing index's, so re-run the command rather than
 remembering it.
@@ -24,7 +24,7 @@ That chain answers `0` because it ends with `ls`; the subshell beside the run pr
 exit code, which is what the page needs:
 
 ```text
-plane: packages=6 (@mjakl/pi-kagi-api,@woksin/pi-context-budget,awesome-pi-themes,pi-deepinfra,pi-goal-x,@woksin/pi-context-budget) extensions=5 loaded=5 bridged=5 commands=19 shortcuts=0 templates=0 skills=0 themes=73 contextFiles=0 theme=starry-night settings=0 unmappedSettings=0 skipped=none
+plane: packages=6 (@mjakl/pi-kagi-api@user,@woksin/pi-context-budget@user,awesome-pi-themes@user,pi-deepinfra@user,pi-goal-x@user,@woksin/pi-context-budget@project) extensions=5 loaded=5 bridged=5 commands=19 shortcuts=0 templates=0 skills=0 themes=73 contextFiles=0 theme=starry-night settings=0 unmappedSettings=0 skipped=none
 warning [model]: pi's settings name strata-server/qwen3.8-flash-next-iq3_xxs, but this run did not ask for a real model (realModel): pi-ai's faux plane answers it, and the settings model is NOT substituted silently
 print mode needs a prompt; run with --help
 cli exit=1
@@ -50,7 +50,7 @@ state: open
 claim: --faux with no value takes -p as its reply, so a piped prompt is refused and the store sidecar is still written.
 command: mkdir -p .tmp/claims/edge2 && (echo hi | node cli.mjs --store .tmp/claims/edge2/g.sqlite --faux -p; echo "cli exit=$?"); ls .tmp/claims/edge2
 exit: 0
-tree: 65e86f8a67a6c3a1b85d2e2956074c362fbf9014
+tree: 79355ea510ba5ac9aa6a35ee088f1f6d403c5383
 pin: dd30101cfc5b0609411dd80b6f93adbc14db14cf
 absent: (loses the .-p.|which flag was eaten)
 output:
