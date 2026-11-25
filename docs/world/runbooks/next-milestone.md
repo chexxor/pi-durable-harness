@@ -4,7 +4,7 @@ Kind: runbook. One page indexes every claim recorded in `docs/world/claims/`, an
 milestone does with each one. It fixes nothing: a claim is a finding, and a fix is a commit with its own
 proof, which this page cannot carry.
 
-Measured at tree `23c249ea0de0e39c9d5ccb7bbd18e950cab48af7`, pin `v1.5.1`
+Measured at tree `40a3e5016ab909e3cfb4d07c20a608ea91b9d411`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`). The commands below print the set fresh on any tree, so
 re-run them rather than trusting the numbers here. Any file count quoted below is the landing index's.
 
@@ -19,16 +19,16 @@ node scripts/audit-invariants.mjs | tail -1
 ```
 
 ```text
-10
+13
 DOC-CLAIM AUDIT PASS: every claim page under docs/world/claims re-answers with the output it quotes, at a tree and pin that resolve, and no page on the docs surface states what a claim says is missing
 CLAIM-DRIFT AUDIT PASS: every claim answers on this tree and cites a tree and pin that still hold, every state fixed claim names a closed_by certificate that git resolves, every generated page equals its generator, and no tracked page states a gap the claims say is open
-claims checked=10 current=10 stale=0 areas=configuration=2 edge=4 features=2 install=2 states=fixed=1 open=9
-INVARIANTS AUDIT PASS: 6/6 rules kept on 31 tracked .mjs at tree 23c249ea0de0e39c9d5ccb7bbd18e950cab48af7 - one storage opener in the two files it names, one mutation line, the ownership claim released in cli.mjs' main finally, no raw SQL, the pin unmoved, no dependency added
+claims checked=13 current=13 stale=0 areas=configuration=3 edge=4 features=4 install=2 states=fixed=3 open=10
+INVARIANTS AUDIT PASS: 6/6 rules kept on 31 tracked .mjs at tree 40a3e5016ab909e3cfb4d07c20a608ea91b9d411 - one storage opener in the two files it names, one mutation line, the ownership claim released in cli.mjs' main finally, no raw SQL, the pin unmoved, no dependency added
 ```
 
-Ten pages, four areas, and both claim gates pass, so every row below is a live finding rather than a
-list that has rotted. The tally's `states` counts say one finding is closed at this tree and nine are
-open, and `current=10 stale=0` says every page re-answered here at a tree this repo can still reach.
+Thirteen pages, four areas, and both claim gates pass, so every row below is a live finding rather than a
+list that has rotted. The tally's `states` counts say three findings are closed at this tree and ten are
+open, and `current=13 stale=0` says every page re-answered here at a tree this repo can still reach.
 The gates are `scripts/audit-doc-claims.mjs`, which re-answers each page, and
 `scripts/audit-claim-drift.mjs`, which adds that the set is current here, that a `state: fixed` page names
 a `closed_by` certificate git resolves, and that the four generated pages still equal their generators.
@@ -66,6 +66,16 @@ is generated from the same rows and lists every page with the state and tree it 
 - Next: refuse a value-taking flag whose value looks like another flag, or keep the reply whole and say
   which words it took. The wording is this harness's own, since pi spells no `--faux` verb.
 
+### config-inventory-rows-name-their-plane
+
+- Area: configuration
+- Claim: an inventory row carried only the package name, so a package present on both of pi's package
+  planes looked like a miscount instead of two installs.
+- Verify: on the page - the command builds two package planes in a scratch agent directory, runs a plain
+  run and a `--no-session` run, and reads the row builder out of `cli.mjs`.
+- Next: none for this one. `cli.mjs` prints each row with its plane label, the page quotes the line a run
+  answers, and the state is `fixed`, so a milestone that changes the inventory re-reads that block.
+
 ### config-settings-inventory-counts-nothing
 
 - Area: configuration
@@ -83,6 +93,25 @@ is generated from the same rows and lists every page with the state and tree it 
 - Verify: on the page — the command counts a read verb in `--help`, then asks the RPC surface for `status`.
 - Next: spell the read on the CLI surface: one verb lists conversations for a store, one prints a
   conversation's entries, both reading through `src/readapi.mjs` only. No second storage opener, no SQL.
+
+### features-refused-pi-accessors-name-themselves
+
+- Area: features
+- Claim: a bridged package calling a pi session accessor reported a missing property on an unnamed object,
+  so the verb this harness refuses went unnamed and read as a bug in the package.
+- Verify: on the page - the command names the six accessors the matrix lists, greps the shim's refusal
+  pattern, and runs the package demo.
+- Next: none for this one. The shim refuses each accessor by name in pi's own stub pattern, the demo
+  counts 54/54, and the state is `fixed`.
+
+### features-text-residual-gate-untracked
+
+- Area: features
+- Claim: the sweep that reads quoted output on the non-claim pages lives in a gitignored directory, so no
+  tracked check can fail on it.
+- Verify: `git grep -l "textMiss\|numberMiss" -- "*.mjs"; echo "git grep exit=$?"; echo "tracked files under .ai-work=$(git ls-files .ai-work | wc -l)"`
+- Next: put that sweep under `scripts/` and make its residual counts part of a gate that exits non-zero,
+  or drop it and say plainly which pages no gate reads.
 
 ### features-provenance-audit-double-counts
 

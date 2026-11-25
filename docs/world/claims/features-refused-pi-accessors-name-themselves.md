@@ -3,7 +3,7 @@ Claim: a refused pi accessor threw as a missing property, so the verb this harne
 Kind: claim. Area: features. This page records one measured finding, and
 `scripts/audit-doc-claims.mjs` re-runs its command on every suite run.
 
-Measured at tree `79355ea510ba5ac9aa6a35ee088f1f6d403c5383`, pin `v1.5.1`
+Measured at tree `40a3e5016ab909e3cfb4d07c20a608ea91b9d411`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`).
 Any file count quoted below is the landing index's, so re-run the command rather than
 remembering it.
@@ -78,7 +78,7 @@ closed_by: 44651dbeae379698634bd5b1f5f3d84e6eb3b6f4
 claim: A bridged package that called a pi session accessor reported a missing property on an unnamed object, so the verb this harness refuses went unnamed and read as a bug in the package.
 command: node --input-type=module -e "import(\"./src/packages/matrix.mjs\").then(({ capabilityMatrix }) => { const row = capabilityMatrix(\"unsupported\").find((entry) => entry.names.includes(\"sessionManager\")); console.log(row.names.filter((name) => name.startsWith(\"sessionManager.\")).join(\",\")); });"; grep -n "Extension action" src/packages/adapter.mjs; node demo/packages.test.mjs | tail -2
 exit: 0
-tree: 79355ea510ba5ac9aa6a35ee088f1f6d403c5383
+tree: 40a3e5016ab909e3cfb4d07c20a608ea91b9d411
 pin: dd30101cfc5b0609411dd80b6f93adbc14db14cf
 output:
   sessionManager.getSessionId

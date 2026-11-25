@@ -2,7 +2,7 @@
 
 Kind: how-to. One task, its steps, and the check that says it worked.
 
-Measured at tree `cd45f002c6e70867449661a86a1a42013223693b`, pin `v1.5.1`
+Measured at tree `40a3e5016ab909e3cfb4d07c20a608ea91b9d411`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`).
 
 ## The task
@@ -20,11 +20,12 @@ node cli.mjs --list-models
 ```
 
 ```text
-plane: models=4 available (offline through pi's model plane; 4 configured by pi's auth plane)
+plane: models=5 available (offline through pi's model plane; 5 configured by pi's auth plane)
 provider       model                       context  max-out  thinking  images  auth
 strata         inkling-2-mini-sq-20        131.1K   16.4K    no        no      configured
 strata         qwen3.8-flash-next-iq3_s    204.8K   32.8K    yes       yes     configured
 strata         qwen3.8-flash-next-iq3_xxs  131.1K   16.4K    yes       yes     configured
+strata         qwen3.8-flash-next-q2_0     131.1K   16.4K    yes       yes     configured
 strata-server  qwen3.8-flash-next-iq3_xxs  131.1K   24.6K    yes       no      configured
 ```
 
@@ -41,8 +42,8 @@ No models matching "nope"
 
 The `auth` column is this harness's addition beside pi's columns; the row in
 [the package support matrix](../reference/package-support.md) states that difference. The row COUNT is
-this machine's model declarations read at the tree named above: four rows here, two rows at the older tree
-this page was written from. Run `--list-models` before naming a model.
+this machine's model declarations read at the tree named above: five rows here, four rows at the tree this
+page first quoted. Run `--list-models` before naming a model.
 
 ## Switch for one run
 

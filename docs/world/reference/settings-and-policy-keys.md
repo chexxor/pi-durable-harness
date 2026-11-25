@@ -3,7 +3,7 @@
 Kind: reference. This page states one surface: the settings keys pi spells at this pin, and which of them
 cross into pi-durable's names. It states no task and no proof history.
 
-Measured at tree `23c249ea0de0e39c9d5ccb7bbd18e950cab48af7`, pin `v1.5.1`
+Measured at tree `40a3e5016ab909e3cfb4d07c20a608ea91b9d411`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`, read from `pi-main.pin.json`). Every listing below is
 copied from a run on that tree, and the command above it regenerates the listing on any tree.
 
@@ -122,7 +122,7 @@ node cli.mjs --store .tmp/settings-inv/a.sqlite --cwd .tmp/settings-inv --faux h
 ```
 
 ```text
-plane: packages=5 (@mjakl/pi-kagi-api,@woksin/pi-context-budget,awesome-pi-themes,pi-deepinfra,pi-goal-x) extensions=5 loaded=5 bridged=5 commands=19 shortcuts=0 templates=0 skills=0 themes=73 contextFiles=0 theme=starry-night settings=0 unmappedSettings=0 skipped=none
+plane: packages=5 (@mjakl/pi-kagi-api@user,@woksin/pi-context-budget@user,awesome-pi-themes@user,pi-deepinfra@user,pi-goal-x@user) extensions=5 loaded=5 bridged=5 commands=19 shortcuts=0 templates=0 skills=0 themes=73 contextFiles=0 theme=starry-night settings=0 unmappedSettings=0 skipped=none
 ```
 
 That line names pi's theme for the run and counts nothing for the two settings columns, even though the

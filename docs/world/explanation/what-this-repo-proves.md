@@ -4,7 +4,7 @@ Kind: explanation. This page answers one question: when a command here prints PA
 prove, and what did it not. It gives no steps to follow and states no flag surface; those live in the
 how-to and reference pages.
 
-Measured at tree `23c249ea0de0e39c9d5ccb7bbd18e950cab48af7`, pin `v1.5.1`
+Measured at tree `40a3e5016ab909e3cfb4d07c20a608ea91b9d411`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`). Every number below carries the command that prints it,
 so a maintainer on a later tree re-measures rather than trusts.
 
@@ -32,8 +32,8 @@ node scripts/suite.mjs
 The run opens with one provenance line and ends with one tally:
 
 ```text
-PROVENANCE tree=23c249ea0de0e39c9d5ccb7bbd18e950cab48af7 branch=main uncommitted=23 node=v24.22.1 host=linux 7.2.15-300.fc45.x86_64 pin=v1.5.1 dependencySet=lockfile-released pinReport=offline
-SUITE pass=26 fail=0 demos+audits=26 (tree=23c249ea0de0e39c9d5ccb7bbd18e950cab48af7)
+PROVENANCE tree=40a3e5016ab909e3cfb4d07c20a608ea91b9d411 branch=main uncommitted=0 node=v24.22.1 host=linux 7.3.4-300.fc45.x86_64 pin=v1.5.1 dependencySet=lockfile-released pinReport=offline
+SUITE pass=26 fail=0 demos+audits=26 (tree=40a3e5016ab909e3cfb4d07c20a608ea91b9d411)
 ```
 
 Read the two lines together. The tally counts the demos in `demo/` plus the six audits named in `scripts/suite.mjs`'s

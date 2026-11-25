@@ -4,7 +4,7 @@ Kind: reference. This page names one surface: where the code, the demos, the che
 and what each directory is for. It states no steps to follow and no behaviour rules; those live in the
 other reference pages.
 
-Measured at tree `23c249ea0de0e39c9d5ccb7bbd18e950cab48af7`, pin `v1.5.1`
+Measured at tree `40a3e5016ab909e3cfb4d07c20a608ea91b9d411`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`). The counts below carry the command that prints them.
 
 ## The code
@@ -52,7 +52,7 @@ node scripts/suite.mjs | tail -1
 ```text
 20
 	for (const script of ["audit-orchestration.mjs", "audit-provenance.mjs", "audit-pi-docs.mjs", "audit-doc-claims.mjs", "audit-claim-drift.mjs", "audit-invariants.mjs"]) {
-SUITE pass=26 fail=0 demos+audits=26 (tree=23c249ea0de0e39c9d5ccb7bbd18e950cab48af7)
+SUITE pass=26 fail=0 demos+audits=26 (tree=40a3e5016ab909e3cfb4d07c20a608ea91b9d411)
 ```
 
 Twenty demos and six audits make that tally. The four generated pages are regenerated, not edited:
@@ -66,6 +66,28 @@ node scripts/render-invariants.mjs | diff - docs/world/reference/invariants.md
 
 All four diffs print nothing at the tree above. A drift between a generator and its committed page is a
 finding, and the runbook is where a finding gets listed.
+
+## Which check owns which change
+
+Every rule this repo keeps has a check that answers for it, so a change to one of these surfaces has to
+leave the named check still passing. Each file named below is in `demo/`, and each rule id is in
+`scripts/invariants-check.mjs`.
+
+| Change class | The check that owns it | What the change must keep |
+| --- | --- | --- |
+| Store ownership and the attach handshake | `demo/attach.test.mjs`, `demo/cli.test.mjs`, `demo/pieditor.test.mjs`, and the `ownership_sites` rule | the ownership claim is claimed once and released inside `cli.mjs`' main `finally`, and a second process is still refused |
+| Opening the storage | `demo/readapi.test.mjs` (it reads the tracked source and names the files that open storage) and the `storage_opener` and `raw_sql` rules | the two opener call sites stay in the two files they name, and no SQL statement literal appears anywhere else |
+| Handing a line to the session | `demo/cli.test.mjs`, `demo/keybindings.test.mjs`, `demo/modeldefault.test.mjs`, `demo/readapi.test.mjs`, and the `mutation_line` rule | one mutation-line definition, in the file the rule names |
+| What the screen paints for an acknowledgement or a state verb | `demo/piscreen.test.mjs`, `demo/pieditor.test.mjs`, `demo/tty.test.mjs` | the harness's own ack and echo lines stay off the painted rows, while a refusal by name keeps its line |
+| The model status row pi paints | `demo/piscreen.test.mjs`, which reads the wording out of `piModelStatusWords()` in `src/tui/piscreen.mjs` | the row spells pi's own template, and `Default model:` stays named as unsupported instead of painted |
+| pi's `/new` and the model a run is on | `demo/piscreen.test.mjs` | the fresh conversation's agent still names the model the run switched to |
+| Keystroke timing through the pty driver | `demo/tty.test.mjs`, `demo/autocomplete.test.mjs`, `demo/renderparity.test.mjs` | the driver's `paint gates=hit/total` receipt stays in the demo's own output, which is how `scripts/suite.mjs` surfaces it |
+| A generated reference page | `demo/renderparity.test.mjs` plus the four generators above, checked by `audit-claim-drift`'s generated-page leg | the committed page equals its generator's output on this tree |
+
+One more constraint a maintainer hits: a claim page's `command` runs under the 60s ceiling in
+`scripts/claims-check.mjs`, so a claim quotes a check that answers inside it. No claim page quotes a demo
+today except `demo/packages.test.mjs`; the claim commands that need a second plane build one instead of
+running `demo/cli.test.mjs`.
 
 ## The scratch paths
 

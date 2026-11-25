@@ -50,9 +50,9 @@ ls docs/world/claims | wc -l
 
 ```text
 v24.22.1
-SUITE pass=26 fail=0 demos+audits=26 (tree=23c249ea0de0e39c9d5ccb7bbd18e950cab48af7)
+SUITE pass=26 fail=0 demos+audits=26 (tree=40a3e5016ab909e3cfb4d07c20a608ea91b9d411)
 pin v1.5.1 (dd30101cfc5b) - 10 @earendil-works packages declared, 1.5.1/1.5.1/1.5.1/1.5.1/1.5.1/1.5.1/1.5.1/1.5.1/1.5.1/1.5.1
-10
+13
 ```
 
 Read those values off the run, never from memory: the tally names the tree it ran on, and the claim count

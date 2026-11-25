@@ -3,7 +3,7 @@ Claim: --conversation is refused in --session's words, so the hint names the wro
 Kind: claim. Area: edge. This page records one measured finding, and
 `scripts/audit-doc-claims.mjs` re-runs its command on every suite run.
 
-Measured at tree `79355ea510ba5ac9aa6a35ee088f1f6d403c5383`, pin `v1.5.1`
+Measured at tree `40a3e5016ab909e3cfb4d07c20a608ea91b9d411`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`).
 Any file count quoted below is the landing index's, so re-run the command rather than
 remembering it.
@@ -43,7 +43,7 @@ state: open
 claim: --conversation is refused in a sentence that spells --session, so the hint names a flag this CLI does not take.
 command: grep -n -- '--conversation <id>' cli.mjs | head -1; node cli.mjs --conversation nope -p hi --faux hi --store .tmp/claims/j.sqlite
 exit: 1
-tree: 79355ea510ba5ac9aa6a35ee088f1f6d403c5383
+tree: 40a3e5016ab909e3cfb4d07c20a608ea91b9d411
 pin: dd30101cfc5b0609411dd80b6f93adbc14db14cf
 absent: (names the flag the reader typed|one sentence that a reader can retype)
 output:

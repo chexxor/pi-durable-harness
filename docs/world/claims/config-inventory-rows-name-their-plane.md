@@ -3,7 +3,7 @@ Claim: the inventory line counted a doubled package without naming the pi plane 
 Kind: claim. Area: configuration. This page records one measured finding, and
 `scripts/audit-doc-claims.mjs` re-runs its command on every suite run.
 
-Measured at tree `79355ea510ba5ac9aa6a35ee088f1f6d403c5383`, pin `v1.5.1`
+Measured at tree `40a3e5016ab909e3cfb4d07c20a608ea91b9d411`, pin `v1.5.1`
 (sha `dd30101cfc5b0609411dd80b6f93adbc14db14cf`).
 Any file count quoted below is the landing index's, so re-run the command rather than
 remembering it.
@@ -73,7 +73,7 @@ closed_by: b52632d10985570fa6c3d53b6b88e9d8c8adac4c
 claim: The inventory line printed rows named only by package name, so one package installed on both of pi's package planes read as a miscount rather than as the two installs it was.
 command: mkdir -p .tmp/claims/dup/agent/npm/node_modules/dup-pkg .tmp/claims/dup/cwd/.pi/npm/node_modules/dup-pkg && printf '%s\n' '{"name":"dup-pkg","version":"0.0.1","main":"index.js"}' | tee .tmp/claims/dup/agent/npm/node_modules/dup-pkg/package.json .tmp/claims/dup/cwd/.pi/npm/node_modules/dup-pkg/package.json > /dev/null && printf 'module.exports = {};\n' | tee .tmp/claims/dup/agent/npm/node_modules/dup-pkg/index.js .tmp/claims/dup/cwd/.pi/npm/node_modules/dup-pkg/index.js > /dev/null && PI_CODING_AGENT_DIR="$PWD/.tmp/claims/dup/agent" node cli.mjs --store .tmp/claims/dup/hermetic.sqlite --cwd .tmp/claims/dup/cwd --faux hi -p hi; node cli.mjs --store .tmp/claims/dup/repo.sqlite --faux hi -p hi; node cli.mjs --store .tmp/claims/dup/nosession.sqlite --no-session --faux hi -p hi; grep -n 'packageRowsOf' cli.mjs
 exit: 0
-tree: 79355ea510ba5ac9aa6a35ee088f1f6d403c5383
+tree: 40a3e5016ab909e3cfb4d07c20a608ea91b9d411
 pin: dd30101cfc5b0609411dd80b6f93adbc14db14cf
 absent: (count of 2 over two indistinguishable names|an anonymous package row)
 output:
